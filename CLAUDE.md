@@ -205,7 +205,7 @@ Pages (SolidJS) ──POST /rooms──▶ Worker (Hono) ──▶ Durable Objec
   a ella con su mismo permiso (`MOVED`). El link viejo redirige hasta que la sala vence.
 - Una sala sin movimientos se borra a los **7 días** (alarma del Durable Object).
 - **La partida local no se toca** al entrar a una sala: se recupera al salir.
-- **URL del servidor**: `VITE_ROOMS_URL` en el build. Sin ella, en producción no se ofrece compartir; en
+- **URL del servidor**: `VITE_ROOMS_URL`, en `.env.production`. Sin ella, en producción no se ofrece compartir; en
   dev se usa el puerto 8787 de la misma máquina.
 - Si cambia el protocolo de forma incompatible, subir `PROTOCOL_VERSION` (hay PWA con versiones
   cacheadas) y **publicar el Worker antes que la app**.
