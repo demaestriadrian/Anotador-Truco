@@ -22,7 +22,7 @@ export class GameEngine {
   private readonly match: Match;
   // Suscriptores notificados ante cada cambio de estado (snapshot).
   private readonly listeners = new Set<GameStateListener>();
-  // Suscriptores notificados ante cada evento de dominio (reset/llenado de zona).
+  // Suscriptores notificados ante cada evento de dominio (victoria, finalización).
   private readonly eventListeners = new Set<GameEventListener>();
   // Reglas que deciden los eventos de dominio a partir de la transición de estado (y el comando).
   private readonly rules: GameEventRule[];
@@ -59,7 +59,7 @@ export class GameEngine {
   }
 
   // Aplica un comando al `Match`, recalcula el snapshot, notifica a los listeners y lo devuelve.
-  // Además compara el estado antes/después y, según las reglas, emite eventos de dominio (reset).
+  // Además compara el estado antes/después y, según las reglas, emite eventos de dominio.
   dispatch(cmd: Command): GameSnapshot {
     const prev = this.buildSnapshot();
 

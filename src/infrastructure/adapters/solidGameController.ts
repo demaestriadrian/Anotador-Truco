@@ -24,7 +24,20 @@ const [state, setState] = createStore<GameSnapshot>(engine.getState());
 // Suscribe el store al engine: ante cada cambio, `reconcile` calcula el diff mínimo
 // contra el store actual para que Solid actualice únicamente lo que cambió (reactividad
 // granular), en lugar de reemplazar el árbol entero.
-engine.subscribe((s) => setState(reconcile(s)));
+const stateListeners = new Set<() => void>();
+engine.subscribe((s) => {
+  setState(reconcile(s));
+  stateListeners.forEach((fn) => fn());
+});
+
+// Aviso de "cambió el estado", posterior a actualizar `gameState`. Es síncrono respecto del
+// comando: la mesa ya quedó acomodada cuando la acción retorna.
+export const onStateChange = (fn: () => void) => {
+  stateListeners.add(fn);
+  return () => {
+    stateListeners.delete(fn);
+  };
+};
 
 // Estado reactivo de SOLO LECTURA: la UI lee de acá, nunca lo muta.
 export const gameState = state;
@@ -46,9 +59,9 @@ export const cambiarLimite = (limit: Limit) =>
 export const reiniciar = () => engine.dispatch({ type: 'RESET' });
 
 // Finalización definitiva de la partida ("Nueva Partida"): el core resetea ambos a 0 y emite
-// MATCH_FINALIZED para que el pipeline de finalización corra (limpiar fósforos, etc.).
+// MATCH_FINALIZED para que el pipeline de finalización corra (cerrar el modal, etc.).
 export const finalizarPartida = () => engine.dispatch({ type: 'FINALIZE_MATCH' });
 
 // Canal de eventos de dominio: la UI se suscribe para reaccionar a las decisiones del core
-// (p.ej. vaciar/llenar los fósforos de una zona). El adapter no conoce la presentación.
+// (p.ej. anunciar al ganador). El adapter no conoce la presentación.
 export const onGameEvent = (fn: GameEventListener) => engine.subscribeEvents(fn);

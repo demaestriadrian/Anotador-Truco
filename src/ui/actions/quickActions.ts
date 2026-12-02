@@ -20,7 +20,7 @@ export interface QuickAction {
 }
 
 // Reiniciar SIEMPRE pide confirmación (evita perder la partida por un toque accidental).
-// El RESET del core emite ZONE_RESET para ambas zonas → la UI recoge los fósforos sola.
+// Con el puntaje en 0, `createBoardSync` recoge los fósforos solo.
 export const restartMatchWithConfirm = () =>
     requestConfirm({
         message: '¿Reiniciar la partida? Se quitarán todos los fósforos y el puntaje volverá a 0.',

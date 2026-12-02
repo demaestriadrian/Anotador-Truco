@@ -1,6 +1,6 @@
 import { Team } from './Team';
 import type { TeamId, Limit } from '@/core/domain/constants';
-import { LIMITES_VALIDOS } from '@/core/domain/constants';
+import { LIMITES_VALIDOS, NOMBRES_POR_DEFECTO } from '@/core/domain/constants';
 import type { PersistedMatchState } from '@/core/ports/persistence';
 
 export class Match {
@@ -8,7 +8,11 @@ export class Match {
   private _teamB: Team;
   private _limit: Limit;
 
-  constructor(teamAName: string = 'Nosotros', teamBName: string = 'Ellos', limit: Limit = 30) {
+  constructor(
+    teamAName: string = NOMBRES_POR_DEFECTO.team_a,
+    teamBName: string = NOMBRES_POR_DEFECTO.team_b,
+    limit: Limit = 30,
+  ) {
     this._teamA = new Team('team_a', teamAName);
     this._teamB = new Team('team_b', teamBName);
     this._limit = limit;

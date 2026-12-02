@@ -4,6 +4,12 @@
 // Identificador de cada equipo de la partida.
 export type TeamId = 'team_a' | 'team_b';
 
+// Nombres por defecto: con estos, la UI muestra el placeholder en vez de un nombre propio.
+export const NOMBRES_POR_DEFECTO: Record<TeamId, string> = { team_a: 'Nosotros', team_b: 'Ellos' };
+
+// Largo máximo del nombre de un equipo (lo respetan el input y la validación de mensajes).
+export const MAX_NOMBRE = 15;
+
 // Fase del puntaje: malas (primeros 15) o buenas (de 15 en adelante).
 export type Phase = 'malas' | 'buenas';
 
@@ -21,7 +27,7 @@ export const LIMITES_VALIDOS = [15, 30] as const;
 //
 // Ojo con `Team.phase`: usa `score < UMBRAL_BUENAS`, así que con 15 justos ya devuelve 'buenas'.
 // La MESA, en cambio, muestra 15 fósforos de malas completas: recién el punto 16 abre las buenas
-// (es lo que decide `EnterBuenasRule` al cruzar 15→16, y cómo se llenan las zonas).
+// (es lo que sigue `reconcileZone` para llenar y vaciar las zonas).
 //
 // Estas dos funciones son esa segunda noción —la que el jugador ve— y son la única fuente de
 // verdad para cualquier presentación del puntaje por fase, para que no se desincronicen.

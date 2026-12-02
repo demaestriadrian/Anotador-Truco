@@ -3,7 +3,7 @@ import { restartMatchWithConfirm } from '@/ui/actions/quickActions'
 import SettingsRow from '../SettingsRow'
 
 // Ítem: reiniciar la partida (con confirmación). Reusa la misma acción del botón rápido:
-// el RESET del core deja 0-0 y emite ZONE_RESET para que la UI recoja los fósforos.
+// el RESET del core deja 0-0 y la mesa, que se deriva del puntaje, se vacía sola.
 const RestartMatchItem = () => (
     <SettingsRow
         icon={RotateCcw}

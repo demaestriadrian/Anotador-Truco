@@ -1,7 +1,8 @@
 import { onMount, onCleanup } from 'solid-js'
 import { createGestureRecognizer, type GestureEvent } from '@/ui/input/gestureRecognizer'
 import { resolveZoneFromPoint, resolveOriginZone } from '@/ui/input/zones'
-import { addPointToZone, removePointFromZone, lastInStorage, lastInZone } from '@/ui/store/scoreboardActions'
+import { addPointToZone, removePointFromZone } from '@/ui/store/scoreboardActions'
+import { lastInStorage, lastInZone } from '@/ui/store/presentationStore'
 import { getMatchstickHandle, type MatchstickHandle } from '@/ui/store/matchstickRegistry'
 
 /**

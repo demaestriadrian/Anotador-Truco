@@ -1,36 +1,55 @@
-import { createSignal } from 'solid-js'
+import { createSignal, onCleanup } from 'solid-js'
+import { gameState, cambiarNombre } from '@/infrastructure/adapters/solidGameController'
+import { MAX_NOMBRE, NOMBRES_POR_DEFECTO, type TeamId } from '@/core/domain/constants'
 import '@/ui/styles/scorekeeper.css'
 
 interface TeamNameProps {
-    teamId: 'A' | 'B'
-    placeholder: string
-    initialName?: string
-    onNameChange?: (name: string) => void
+    teamId: TeamId
 }
 
-const TeamName = (props: TeamNameProps) => {
-    // Si el nombre inicial (restaurado por el core) es solo el default ("Nosotros"/"Ellos"),
-    // se deja vacío para seguir mostrando el placeholder; un nombre custom sí se muestra.
-    const initial = props.initialName ?? ''
-    const [name, setName] = createSignal(
-        initial.toLowerCase() === props.placeholder.toLowerCase() ? '' : initial
-    )
+// Espera tras la última tecla antes de confirmar el nombre (un comando por palabra, no por letra).
+const COMMIT_DELAY = 400
 
-    const handleInput = (e: InputEvent) => {
-        const newName = (e.currentTarget as HTMLInputElement).value
-        setName(newName)
-        props.onNameChange?.(newName)
+const TeamName = (props: TeamNameProps) => {
+    // Borrador mientras se edita; null = se muestra el nombre del core (que puede cambiar solo).
+    const [draft, setDraft] = createSignal<string | null>(null)
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const porDefecto = () => NOMBRES_POR_DEFECTO[props.teamId]
+    // Con el nombre por defecto el input queda vacío, para que se vea el placeholder.
+    const actual = () => {
+        const name = gameState.teams[props.teamId].name
+        return name.toLowerCase() === porDefecto().toLowerCase() ? '' : name
     }
 
+    const commit = () => {
+        clearTimeout(timer)
+        const value = draft()
+        if (value === null) return
+        const name = value.trim() || porDefecto()
+        if (name !== gameState.teams[props.teamId].name) cambiarNombre(props.teamId, name)
+    }
+
+    onCleanup(() => clearTimeout(timer))
+
     return (
-        <div class={`team-name-container team-${props.teamId}`}>
+        <div class={`team-name-container team-${props.teamId === 'team_a' ? 'A' : 'B'}`}>
             <input
                 type="text"
                 class="team-name-input"
-                placeholder={props.placeholder}
-                value={name()}
-                onInput={handleInput}
-                maxLength={15}
+                placeholder={porDefecto().toUpperCase()}
+                value={draft() ?? actual()}
+                onInput={(e) => {
+                    setDraft(e.currentTarget.value)
+                    clearTimeout(timer)
+                    timer = setTimeout(commit, COMMIT_DELAY)
+                }}
+                onBlur={() => {
+                    commit()
+                    setDraft(null)
+                }}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                maxLength={MAX_NOMBRE}
             />
         </div>
     )

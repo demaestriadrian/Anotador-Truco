@@ -1,4 +1,7 @@
 import { createStore, produce } from 'solid-js/store'
+import { faseVisible, puntosDeFase } from '@/core/domain/constants'
+
+export type Zone = 'A' | 'B'
 
 // 31 fósforos: 30 para el máximo en mesa (ambos equipos en 15 malas = 15 + 15) + 1 de respaldo
 // para poder anotar el punto del ganador cuando ambos están en 15.
@@ -88,32 +91,70 @@ export const clearZone = (zone: 'A' | 'B', animate = true) => {
     }))
 }
 
+/** Último fósforo del depósito (el último en el array). */
+export const lastInStorage = (): string | undefined =>
+    [...presentationState.matches].reverse().find(m => m.zone === 'storage')?.id
+
+/** Último fósforo de una zona de puntaje: el de mayor slotIndex. */
+export const lastInZone = (zone: Zone): string | undefined =>
+    presentationState.matches
+        .filter(m => m.zone === zone && m.slotIndex !== null)
+        .reduce<{ id: string; slotIndex: number } | undefined>(
+            (best, m) => (best && best.slotIndex >= m.slotIndex! ? best : { id: m.id, slotIndex: m.slotIndex! }),
+            undefined,
+        )?.id
+
+const countInZone = (zone: Zone): number =>
+    presentationState.matches.filter(m => m.zone === zone && m.slotIndex !== null).length
+
+// Fósforo que el usuario tiene en la mano mientras se despacha su comando: la reconciliación lo
+// prefiere, así el que queda en la mesa (o vuelve al depósito) es el arrastrado y no otro.
+let preferredId: string | undefined
+
+/** Ejecuta `action` prefiriendo mover el fósforo `id` en las reconciliaciones que provoque. */
+export const withPreferredMatchstick = (id: string, action: () => void) => {
+    preferredId = id
+    try {
+        action()
+    } finally {
+        preferredId = undefined
+    }
+}
+
 /**
- * Llena una zona hasta `upTo` fósforos (default 15 = malas completas) tomando del depósito.
- * Solo presentación. `animate=false` reposiciona al instante.
+ * Lleva los fósforos de una zona a los que corresponden al puntaje. La mesa se DERIVA del core: da
+ * lo mismo si el punto lo anotó un gesto, un arrastre u otro dispositivo.
+ *
+ * Al entrar a las buenas (15→16) la zona se vacía y vuelve a contar desde 1; en cualquier otro caso
+ * alcanza con sumar o sacar los que falten (incluido volver de 16 a 15, que la rellena).
  */
-export const fillZone = (zone: 'A' | 'B', animate = true, upTo = 15) => {
-    setPresentationState(produce((state) => {
-        const count = state.matches.filter(m => m.zone === zone && m.slotIndex !== null).length
-        const fromStorage = state.matches.filter(m => m.zone === 'storage')
-        const target = Math.min(upTo, 15)
-        let i = 0
-        for (let slot = count; slot < target; slot++) {
-            const m = fromStorage[i++]
-            if (!m) break
-            if (!animate) instantSnap.add(m.id)
-            m.zone = zone
-            m.slotIndex = slot
-        }
-    }))
+export const reconcileZone = (zone: Zone, prevScore: number, nextScore: number, animate = true) => {
+    if (faseVisible(prevScore) === 'malas' && faseVisible(nextScore) === 'buenas') clearZone(zone, animate)
+
+    const target = puntosDeFase(nextScore)
+
+    // Cada vuelta mueve exactamente un fósforo; si no pudo mover ninguno, corta.
+    for (let count = countInZone(zone); count !== target;) {
+        const adding = count < target
+        const preferredInZone = presentationState.matches.find(m => m.id === preferredId)?.zone === zone
+        const id = preferredId !== undefined && preferredInZone !== adding
+            ? preferredId
+            : adding ? lastInStorage() : lastInZone(zone)
+        if (!id) return
+        // Vale para un solo movimiento: si no, al pasar de un equipo a otro podría volver al origen.
+        if (id === preferredId) preferredId = undefined
+
+        if (!animate) instantSnap.add(id)
+        moveMatchstick(id, adding ? zone : 'storage')
+
+        const after = countInZone(zone)
+        if (after === count) return
+        count = after
+    }
 }
 
 export const setMatchstickSize = (size: { width: number; height: number } | null) => {
     setPresentationState('matchstickSize', size)
-}
-
-export const resetPresentation = () => {
-    setPresentationState({ matches: generateInitialMatches() })
 }
 
 export { presentationState }

@@ -1,48 +1,15 @@
 // Reglas de eventos de dominio (lógica de negocio).
 //
-// El "cuándo emitir un evento" (reset de zona, victoria, finalización) es una REGLA, no una decisión
-// de la UI. Cada regla examina la transición de estado (prev → next snapshot) y, si hace falta, el
+// El "cuándo emitir un evento" (victoria, finalización) es una REGLA, no una decisión de la UI. Los
+// fósforos no necesitan eventos: la mesa se deriva del puntaje (ver `reconcileZone`). Cada regla examina la transición de estado (prev → next snapshot) y, si hace falta, el
 // comando que la provocó, y devuelve los eventos de dominio que correspondan.
 //
-// OCP: agregar una regla nueva (otra transición visual, otra etapa del ciclo de vida, etc.) = sumar
+// OCP: agregar una regla nueva (otra etapa del ciclo de vida, etc.) = sumar
 // una entrada a DEFAULT_EVENT_RULES, sin tocar las reglas existentes ni el loop del engine.
 import type { Command, GameSnapshot, GameEvent } from '@/core/ports/types'
-import type { TeamId } from '@/core/domain/constants'
-import { UMBRAL_BUENAS } from '@/core/domain/constants'
 
 export interface GameEventRule {
     evaluate(prev: GameSnapshot, next: GameSnapshot, cmd: Command): GameEvent[]
-}
-
-// Cantidad de "buenas" (puntos por encima del umbral). 0 mientras se está en malas.
-const buenas = (score: number): number => Math.max(0, score - UMBRAL_BUENAS)
-
-const TEAMS: readonly TeamId[] = ['team_a', 'team_b']
-
-// Entrar a las buenas (cruzar a la 1ª buena, p.ej. 15→16): se vacía la zona de ese equipo para
-// empezar a contar las buenas desde 0. El puntaje acumulado del core NO se toca.
-export const EnterBuenasRule: GameEventRule = {
-    evaluate: (prev, next) => TEAMS.flatMap(id =>
-        buenas(prev.teams[id].score) === 0 && buenas(next.teams[id].score) >= 1
-            ? [{ type: 'ZONE_RESET', teamId: id, reason: 'enter-buenas' } as const]
-            : []),
-}
-
-// Volver de las buenas a malas completas (p.ej. 16→15): se rellena la zona a 15 (malas completas).
-export const ExitBuenasRule: GameEventRule = {
-    evaluate: (prev, next) => TEAMS.flatMap(id =>
-        buenas(prev.teams[id].score) >= 1 && buenas(next.teams[id].score) === 0
-            ? [{ type: 'ZONE_FILL', teamId: id, reason: 'exit-buenas' } as const]
-            : []),
-}
-
-// Reinicio de partida (comando RESET explícito): se vacían ambas zonas de fósforos. El score ya
-// quedó en 0-0 (lo hizo el Match); acá solo se notifica a la presentación para recoger el tablero.
-export const MatchResetRule: GameEventRule = {
-    evaluate: (_prev, _next, cmd) =>
-        cmd.type === 'RESET'
-            ? TEAMS.map(id => ({ type: 'ZONE_RESET', teamId: id, reason: 'match-reset' } as const))
-            : [],
 }
 
 // Victoria alcanzada / re-anunciada: cualquier intento de SUMAR que deje un ganador emite el aviso.
@@ -77,9 +44,6 @@ export const MatchFinalizedRule: GameEventRule = {
 // Conjunto de reglas activo por defecto. Agregar una etapa nueva del ciclo de vida = sumar acá la
 // regla, sin tocar las existentes ni el engine.
 export const DEFAULT_EVENT_RULES: GameEventRule[] = [
-    EnterBuenasRule,
-    ExitBuenasRule,
-    MatchResetRule,
     VictoryRule,
     VictoryUndoneRule,
     MatchFinalizedRule,

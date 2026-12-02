@@ -1,8 +1,7 @@
-import { gameState, cambiarNombre } from '@/infrastructure/adapters/solidGameController'
+import { gameState } from '@/infrastructure/adapters/solidGameController'
 import { createScoreboardGestures } from '@/ui/hooks/createScoreboardGestures'
-import { createCoreResetBridge } from '@/ui/hooks/createCoreResetBridge'
+import { createBoardSync } from '@/ui/hooks/createBoardSync'
 import { createMatchLifecycleBridge } from '@/ui/hooks/createMatchLifecycleBridge'
-import { createMatchRestoreSync } from '@/ui/hooks/createMatchRestoreSync'
 import PointSection from './PointSection'
 import MatchStickStorage from './MatchStickStorage'
 import TeamName from './TeamName'
@@ -16,14 +15,11 @@ const ScoreKeeper = () => {
     // Gestos de puntaje (tap/click) y arrastre asistido sobre toda la zona de juego.
     createScoreboardGestures(() => rootRef)
 
-    // Reacciona a las decisiones de reset/llenado de zona que emite el core (límite malas↔buenas).
-    createCoreResetBridge()
+    // Acomoda los fósforos según el puntaje del core (incluida la partida restaurada al abrir).
+    createBoardSync()
 
     // Reacciona al ciclo de vida de la partida (victoria / deshacer / finalización).
     createMatchLifecycleBridge()
-
-    // Coloca los fósforos de una partida restaurada por el core (persistencia) apenas se puede medir.
-    createMatchRestoreSync()
 
     return (
         <div class="scorekeeper" ref={rootRef} style={{ 'touch-action': 'none' }}>
@@ -33,21 +29,11 @@ const ScoreKeeper = () => {
                 <ScoreReference teamId="team_a" />
                 <ScoreReference teamId="team_b" />
 
-                <TeamName
-                    teamId="A"
-                    placeholder="NOSOTROS"
-                    initialName={gameState.teams.team_a.name}
-                    onNameChange={(name) => cambiarNombre('team_a', name)}
-                />
+                <TeamName teamId="team_a" />
 
                 <div class="max-score">{gameState.limit}</div>
 
-                <TeamName
-                    teamId="B"
-                    placeholder="ELLOS"
-                    initialName={gameState.teams.team_b.name}
-                    onNameChange={(name) => cambiarNombre('team_b', name)}
-                />
+                <TeamName teamId="team_b" />
             </header>
 
             <Separator orientation="horizontal" />

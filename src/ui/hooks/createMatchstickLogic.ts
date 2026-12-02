@@ -1,9 +1,9 @@
 import { createEffect, on, onMount, onCleanup } from 'solid-js'
-import { moveMatchstick, presentationState, consumeInstantSnap, type MatchStickData } from '@/ui/store/presentationStore'
+import { presentationState, consumeInstantSnap, withPreferredMatchstick, type MatchStickData } from '@/ui/store/presentationStore'
 import { registerMatchstick, unregisterMatchstick } from '@/ui/store/matchstickRegistry'
 import { sumarPunto, restarPunto, gameState } from '@/infrastructure/adapters/solidGameController'
+import { zoneToTeam } from '@/ui/store/scoreboardActions'
 import { playSound } from '@/ui/audio/soundPlayer'
-import type { TeamId } from '@/core/domain/constants'
 import type { MatchstickAnimationControls, AnimationTarget } from './createMatchstickAnimation'
 import { ANIMATION_DURATION } from '@/ui/constants'
 
@@ -13,8 +13,6 @@ interface StorageOrigin {
     x: number
     y: number
 }
-
-const mapTeam = (zone: 'A' | 'B'): TeamId => zone === 'A' ? 'team_a' : 'team_b'
 
 /**
  * Calcula la posición de un slot relativa al contenedor del storage.
@@ -52,7 +50,8 @@ const getSlotPosition = (
  *
  * El fósforo SIEMPRE permanece como hijo del storage en el DOM.
  * Se posiciona visualmente sobre los slots usando GSAP transforms.
- * Los puntos se despachan al core via sumarPunto/restarPunto.
+ * Los puntos se despachan al core via sumarPunto/restarPunto; quién queda en qué slot lo decide
+ * `createBoardSync` a partir del puntaje.
  */
 export const createMatchstickLogic = (
     getElement: () => HTMLElement | undefined,
@@ -108,74 +107,33 @@ export const createMatchstickLogic = (
 
     // Confirma el destino del fósforo. Compartido por el Draggable de GSAP (drag directo) y por
     // el arrastre asistido (que resuelve la zona destino por coordenadas).
-    const slotsUsed = (zone: 'A' | 'B'): number =>
-        presentationState.matches.filter(m => m.zone === zone && m.slotIndex !== null).length
-
+    //
+    // Solo despacha comandos: los fósforos los acomoda `createBoardSync` según el puntaje,
+    // prefiriendo este. Si al final no cambió de lugar, rebota adonde estaba.
     const commitDrop = (targetZone: 'A' | 'B' | null) => {
         const data = getData()
         if (!data) return
+        const { id, zone: currentZone, slotIndex: currentSlot } = data
 
-        // Partida terminada: el resultado ya está decidido. Si se soltó sobre una zona, re-dispara el
-        // aviso de victoria (el core bloquea el punto) y el fósforo vuelve a su lugar; nada se puntúa.
         if (gameState.finished) {
-            if (targetZone) sumarPunto(mapTeam(targetZone))
-            snapBackToCurrent()
-            return
-        }
-
-        const currentZone = data.zone
-
-        // Soltó fuera de zonas → vuelve al depósito (restar; puede cruzar 16→15 = ZONE_FILL).
-        if (!targetZone) {
-            if (currentZone === 'storage') {
-                snapBackToCurrent()
-            } else {
-                animation.disableDraggable()
-                moveMatchstick(data.id, 'storage')
-                restarPunto(mapTeam(currentZone))
-                playSound('remove')
-            }
-            return
-        }
-
-        // Misma zona → rebota.
-        if (targetZone === currentZone) {
-            snapBackToCurrent()
-            return
-        }
-
-        // Depósito → zona (sumar). Score primero: si la zona está llena (15→16) el core emite
-        // ZONE_RESET y la vacía (síncrono), dejando lugar para este fósforo como 1º de las buenas.
-        if (currentZone === 'storage') {
-            animation.disableDraggable()
-            sumarPunto(mapTeam(targetZone))
-            if (slotsUsed(targetZone) < 15) {
-                moveMatchstick(data.id, targetZone)
-                // Si este punto ganó, el evento MATCH_VICTORY ya disparó 'winner' (dispatch síncrono).
-                if (!gameState.finished) playSound('add')
-            } else {
-                // Sin lugar (caso > límite, diferido): revertir y rebotar.
-                restarPunto(mapTeam(targetZone))
-                snapBackToCurrent()
-            }
-            return
-        }
-
-        // Zona → zona (A↔B). Score primero en el destino: si está lleno (15→16) el core emite
-        // ZONE_RESET y lo vacía, dejando lugar para este fósforo como 1º de las buenas. Luego el
-        // origen pierde el punto.
-        animation.disableDraggable()
-        sumarPunto(mapTeam(targetZone))
-        if (slotsUsed(targetZone) < 15) {
-            moveMatchstick(data.id, targetZone)
-            restarPunto(mapTeam(currentZone))
+            // El resultado ya está decidido: soltar sobre una zona solo re-dispara el aviso de
+            // victoria (el core bloquea el punto).
+            if (targetZone) sumarPunto(zoneToTeam(targetZone))
+        } else if (targetZone !== currentZone && (targetZone || currentZone !== 'storage')) {
+            withPreferredMatchstick(id, () => {
+                // De un equipo a otro se suma primero: el fósforo sale de la zona origen al entrar
+                // en la destino, y el −1 ya la encuentra con la cantidad correcta.
+                if (targetZone) sumarPunto(zoneToTeam(targetZone))
+                if (currentZone !== 'storage') restarPunto(zoneToTeam(currentZone))
+            })
             // Si este punto ganó, el evento MATCH_VICTORY ya disparó 'winner' (dispatch síncrono).
-            if (!gameState.finished) playSound('transfer')
-        } else {
-            // Destino sin lugar (caso > límite, diferido): revertir y rebotar.
-            restarPunto(mapTeam(targetZone))
-            snapBackToCurrent()
+            if (!gameState.finished) {
+                playSound(!targetZone ? 'remove' : currentZone === 'storage' ? 'add' : 'transfer')
+            }
         }
+
+        const after = getData()
+        if (after?.zone === currentZone && after.slotIndex === currentSlot) snapBackToCurrent()
     }
 
     const handleRelease = (draggable: DraggableParam) => commitDrop(resolveTargetZone(draggable))
