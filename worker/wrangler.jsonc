@@ -4,7 +4,6 @@
   "name": "anotador-truco-salas",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-29",
-  "tsconfig": "./tsconfig.json",
   "workers_dev": true,
   "observability": { "enabled": true },
   "vars": {

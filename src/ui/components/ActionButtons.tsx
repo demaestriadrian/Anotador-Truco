@@ -14,6 +14,7 @@ export const QuickActionButton = () => {
         <button
             class="action-btn action-btn--quick"
             aria-label={action().label}
+            disabled={action().enabled?.() === false}
             onClick={() => action().run()}
         >
             <Dynamic component={action().icon()} size={22} />

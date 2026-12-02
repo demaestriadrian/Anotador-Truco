@@ -1,7 +1,7 @@
 import { onMount, onCleanup } from 'solid-js'
 import { createGestureRecognizer, type GestureEvent } from '@/ui/input/gestureRecognizer'
 import { resolveZoneFromPoint, resolveOriginZone } from '@/ui/input/zones'
-import { addPointToZone, removePointFromZone } from '@/ui/store/scoreboardActions'
+import { addPointToZone, puedeMover, removePointFromZone } from '@/ui/store/scoreboardActions'
 import { lastInStorage, lastInZone } from '@/ui/store/presentationStore'
 import { getMatchstickHandle, type MatchstickHandle } from '@/ui/store/matchstickRegistry'
 
@@ -32,7 +32,7 @@ export const createScoreboardGestures = (getHost: () => HTMLElement | undefined)
                 if ((g.target as HTMLElement | null)?.closest('.matchstick')) return
                 // La zona origen se resuelve por el pointerdown, no por dónde cruzó el umbral.
                 const origin = resolveOriginZone(g.startX, g.startY)
-                if (!origin) return
+                if (!origin || !puedeMover(origin)) return
                 const id = origin === 'storage' ? lastInStorage() : lastInZone(origin)
                 if (!id) return
                 active = getMatchstickHandle(id) ?? null

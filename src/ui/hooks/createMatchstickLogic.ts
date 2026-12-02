@@ -2,7 +2,7 @@ import { createEffect, on, onMount, onCleanup } from 'solid-js'
 import { presentationState, consumeInstantSnap, withPreferredMatchstick, type MatchStickData } from '@/ui/store/presentationStore'
 import { registerMatchstick, unregisterMatchstick } from '@/ui/store/matchstickRegistry'
 import { sumarPunto, restarPunto, gameState } from '@/infrastructure/adapters/solidGameController'
-import { zoneToTeam } from '@/ui/store/scoreboardActions'
+import { puedeMover, zoneToTeam } from '@/ui/store/scoreboardActions'
 import { playSound } from '@/ui/audio/soundPlayer'
 import type { MatchstickAnimationControls, AnimationTarget } from './createMatchstickAnimation'
 import { ANIMATION_DURATION } from '@/ui/constants'
@@ -115,6 +115,13 @@ export const createMatchstickLogic = (
         if (!data) return
         const { id, zone: currentZone, slotIndex: currentSlot } = data
 
+        // Sin permiso en el origen o en el destino (partida compartida, o se cortó la conexión en
+        // pleno arrastre): no se anota a medias, vuelve a su lugar.
+        if (!puedeMover(currentZone) || (targetZone && !puedeMover(targetZone))) {
+            snapBackToCurrent()
+            return
+        }
+
         if (gameState.finished) {
             // El resultado ya está decidido: soltar sobre una zona solo re-dispara el aviso de
             // victoria (el core bloquea el punto).
@@ -156,6 +163,25 @@ export const createMatchstickLogic = (
         })
     }
 
+    // ─── Permiso para arrastrar ───
+
+    const canDrag = () => puedeMover(getData()?.zone ?? 'storage')
+
+    const enableDraggable = () => {
+        if (canDrag()) animation.enableDraggable()
+    }
+
+    createEffect(on(canDrag, (allowed) => {
+        if (!initialized) return
+        if (allowed) {
+            animation.enableDraggable()
+        } else {
+            // Si justo se lo estaba arrastrando, deshabilitarlo lo dejaría suelto donde quedó.
+            animation.disableDraggable()
+            snapBackToCurrent()
+        }
+    }, { defer: true }))
+
     // ─── Ciclo de vida ───
 
     onMount(() => {
@@ -171,6 +197,7 @@ export const createMatchstickLogic = (
 
         animation.initDraggable(handleRelease)
         initialized = true
+        if (!canDrag()) animation.disableDraggable()
 
         // Registrar el handle para que el arrastre asistido pueda enganchar este fósforo.
         const data = getData()
@@ -207,12 +234,12 @@ export const createMatchstickLogic = (
                 animation.disableDraggable()
                 if (consumeInstantSnap(data.id)) {
                     animation.setPosition(origin)
-                    animation.enableDraggable()
+                    enableDraggable()
                 } else {
                     animation.animateToPosition(
                         origin,
                         ANIMATION_DURATION.RETURN_TO_STORAGE,
-                        () => animation.enableDraggable()
+                        () => enableDraggable()
                     )
                 }
             } else if (data.slotIndex !== null) {
@@ -221,12 +248,12 @@ export const createMatchstickLogic = (
                     animation.disableDraggable()
                     if (consumeInstantSnap(data.id)) {
                         animation.setPosition(pos)
-                        animation.enableDraggable()
+                        enableDraggable()
                     } else {
                         animation.animateToPosition(
                             pos,
                             ANIMATION_DURATION.MOVE_TO_SLOT,
-                            () => animation.enableDraggable()
+                            () => enableDraggable()
                         )
                     }
                 }

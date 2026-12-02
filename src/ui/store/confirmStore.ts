@@ -6,7 +6,7 @@ import { createSignal } from 'solid-js'
 
 export interface ConfirmRequest {
     message: string
-    onConfirm: () => void
+    onConfirm?: () => void   // sin acción, es un aviso: un solo botón para cerrarlo
 }
 
 const [confirmRequest, setConfirmRequest] = createSignal<ConfirmRequest | null>(null)
@@ -23,5 +23,5 @@ export const dismissConfirm = () => setConfirmRequest(null)
 export const acceptConfirm = () => {
     const request = confirmRequest()
     setConfirmRequest(null)
-    request?.onConfirm()
+    request?.onConfirm?.()
 }

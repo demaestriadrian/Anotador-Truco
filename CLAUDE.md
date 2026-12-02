@@ -7,7 +7,8 @@ Guía para Claude Code al trabajar en este repositorio. **Rama de trabajo: `dev`
 **Anotador de Truco**: un anotador interactivo para el Truco Argentino que replica la
 experiencia táctil de los fósforos. El usuario **arrastra y suelta fósforos** (drag & drop)
 desde un depósito hacia la zona de cada equipo para sumar puntos, y los devuelve para restar.
-Es una SPA puramente cliente (sin backend por ahora).
+Funciona sola en el dispositivo (offline) y, si se quiere, la partida se **comparte en tiempo real**
+por link/QR contra un Worker de Cloudflare (`worker/`).
 
 ## 🌐 Idioma (regla obligatoria)
 
@@ -70,11 +71,13 @@ si lo que se está mirando es la build de `main`, la de `dev` o la local.
 | Animaciones | **GSAP 3.15** — plugin `Draggable` (arrastre) + tweens `gsap.to/set` con `overwrite:true` (posicionamiento puro, sin Flip) |
 | Utilidades matemáticas | **D3 7** (`randomBates`, `randomLogNormal` para dispersión aleatoria de fósforos) |
 | Gestor de paquetes | **pnpm** (existe `pnpm-lock.yaml`) |
+| Servidor de salas | **Hono** en **Cloudflare Workers** + **Durable Objects** (WebSocket Hibernation, SQLite), en `worker/` |
+| Tests | **Vitest 5** (core y cliente en node; servidor en el runtime de Workers con `@cloudflare/vitest-plugin`) |
 | PWA | **vite-plugin-pwa 1.3** (Workbox `generateSW`) + `workbox-window` + `sharp` para generar iconos |
 
 > Ya desplegado en **Cloudflare Pages** (https://anotador-truco.pages.dev/, build ligado al repo).
-> A futuro, un backend con **Hono** (runtime-agnóstico: corre en Cloudflare Workers, Node, Deno o
-> Bun). Por eso el gestor es pnpm.
+> El servidor de salas es un Worker **aparte** (`anotador-truco-salas`): Pages no puede alojar Durable
+> Objects, y así la app conserva su dirección, las PWA instaladas y las partidas guardadas.
 
 ## 🛠️ Comandos
 
@@ -84,12 +87,16 @@ pnpm dev             # Servidor de desarrollo (Vite, http://localhost:5500)
 pnpm dev-h           # Igual que dev pero expuesto en la red (--host)
 pnpm build           # Type-check (tsc) + build de producción (vite build) -> dist/
 pnpm preview         # Previsualizar el build de producción
+pnpm test            # Tests: core + cliente, y servidor (Durable Objects reales, en local)
+pnpm dev:worker      # Servidor de salas en local (http://localhost:8787); hace falta para compartir en dev
+pnpm check:worker    # Type-check del servidor (`pnpm build` solo mira la app)
+pnpm deploy:worker   # Publica el servidor de salas (requiere `wrangler login`)
 pnpm icons           # Regenerar los iconos PNG de la PWA (solo si cambió el arte)
 ```
 
-No hay suite de tests ni linter activo en el flujo actual (existe `.eslintrc.json` heredado,
-pero `package.json` no expone script de lint). Verificar cambios con `pnpm build` (corre `tsc`)
-y probando manualmente en `pnpm dev`.
+No hay linter activo (existe `.eslintrc.json` heredado, pero `package.json` no expone script de lint).
+Verificar cambios con `pnpm test`, `pnpm build` (corre `tsc`), `pnpm check:worker` si se tocó `worker/`
+o `src/core/`, y probando en `pnpm dev`.
 
 ## 📂 Arquitectura y estructura
 
@@ -101,16 +108,21 @@ src/
 ├── main.tsx                       # Bootstrap: registerSW (PWA) + render(<App/>, #root)
 ├── core/                          # ⭐ Núcleo agnóstico al framework (sin SolidJS ni DOM)
 │   ├── domain/                    # Dominio puro
+│   │   ├── permissions.ts         # Permisos de una partida compartida (los aplican servidor y UI)
 │   │   ├── constants.ts           # Tipos base TeamId/Phase/Limit + UMBRAL_BUENAS, LIMITES_VALIDOS
 │   │   └── entities/
 │   │       ├── Match.ts           # Partida: equipos, límite 15/30, buenas/malas, ganador
 │   │       └── Team.ts            # Equipo: nombre, score, phase
-│   ├── ports/types.ts             # Contratos serializables: Command (+FINALIZE_MATCH), GameSnapshot, TeamSnapshot + GameEvent (zona + ciclo de vida)/ResetReason
+│   ├── ports/types.ts             # Contratos serializables: Command (+FINALIZE_MATCH), RoomCommand, GameSnapshot, TeamSnapshot + GameEvent (ciclo de vida)
+│   │                              # + session.ts (GameSession), protocol.ts (mensajes app ↔ servidor), persistence.ts
 │   └── application/
-│       ├── GameEngine.ts          # Motor: dispatch / getState / subscribe + subscribeEvents (emite eventos de dominio)
-│       └── eventRules.ts          # Reglas (estrategias, OCP) prev→next(+cmd): ZONE_RESET/FILL + MATCH_VICTORY/UNDONE/FINALIZED
+│       ├── GameEngine.ts          # Motor: dispatch / getState / subscribe + subscribeEvents (emite eventos de dominio) + sync (adopta el estado del servidor)
+│       └── eventRules.ts          # Reglas (estrategias, OCP) prev→next(+cmd): MATCH_VICTORY/UNDONE/FINALIZED
 ├── infrastructure/
-│   └── adapters/solidGameController.ts  # Puente core↔SolidJS (reconcile) + acciones + onGameEvent (canal de eventos)
+│   └── adapters/
+│       ├── solidGameController.ts # Puente sesión activa↔SolidJS (reconcile) + acciones + onGameEvent/onStateChange
+│       ├── remoteGameSession.ts   # Partida compartida: réplica optimista + WebSocket + reconexión
+│       └── roomController.ts      # Crear/entrar/salir de una sala, links, y `puedeAnotar`/`puedeAdministrar`
 └── ui/                            # Presentación (SolidJS)
     ├── components/
     │   ├── App.tsx                # Raíz; monta ScoreKeeper + VictoryModal + #referenceDrag
@@ -125,16 +137,16 @@ src/
     │   ├── createMatchstickLogic.ts        # Drag & drop: hitTest, commitDrop (boundary-aware), arrastre asistido, posicionamiento reactivo
     │   ├── createMatchstickAnimation.ts    # Animaciones GSAP puras: setPosition, animateToPosition (overwrite:true), Draggable
     │   ├── createScoreboardGestures.ts     # Composition root de input: rutea gesto → acción
-    │   ├── createCoreResetBridge.ts        # Puente: eventos de ZONA del core (ZONE_RESET/ZONE_FILL) → clearZone/fillZone
+    │   ├── createBoardSync.ts              # Deriva los fósforos del puntaje: único lugar que los pone o saca
     │   └── createMatchLifecycleBridge.ts   # Puente: eventos de CICLO DE VIDA (MATCH_VICTORY/UNDONE/FINALIZED) → modal + pipeline
     ├── input/
     │   ├── gestureRecognizer.ts   # Pointer Events → gestos (tap / two-finger-tap / drag); detectores como estrategias (OCP)
     │   └── zones.ts               # Resolución de zona por COORDENADAS (no por DOM): resolveZoneFromPoint / resolveOriginZone
     ├── lifecycle/
-    │   └── matchFinalizedListeners.ts  # Registro OCP de listeners que corren al finalizar (limpiar tablero, cerrar modal, …futuro)
+    │   └── matchFinalizedListeners.ts  # Registro OCP de listeners que corren al finalizar (cerrar modal, …futuro)
     ├── store/
-    │   ├── presentationStore.ts   # Estado de PRESENTACIÓN: `matches[]` con zone/slotIndex + moveMatchstick + clearZone/fillZone
-    │   ├── scoreboardActions.ts   # addPointToZone / removePointFromZone (tap) + selectores (lastInStorage/lastInZone)
+    │   ├── presentationStore.ts   # Estado de PRESENTACIÓN: `matches[]` con zone/slotIndex + moveMatchstick + reconcileZone
+    │   ├── scoreboardActions.ts   # addPointToZone / removePointFromZone (tap) + puedeMover
     │   ├── victoryStore.ts        # Signal de presentación del modal de victoria (showVictory/hideVictory)
     │   └── matchstickRegistry.ts  # id → handle del fósforo (para el arrastre asistido)
     ├── constants.ts               # ANIMATION_DURATION + GESTURE (umbral de movimiento tap vs drag)
@@ -150,27 +162,53 @@ src/
   `cambiarLimite`, `reiniciar` → cada una despacha un `Command` al engine.
 - **Presentación**: `src/ui/store/presentationStore.ts` (`presentationState`) mantiene solo lo visual
   de los fósforos: array único `matches: MatchStickData[]` donde cada elemento tiene `zone` (`'storage'|'A'|'B'`)
-  y `slotIndex`. `moveMatchstick(id, toZone)` actualiza zone/slotIndex con cascada; `clearZone`/`fillZone`
-  vacían/llenan una zona; **nada de esto toca el puntaje** (el reset es solo presentación).
+  y `slotIndex`. `reconcileZone` los lleva a los que corresponden al puntaje; **nada de esto toca el
+  puntaje**.
 
 ### 🔌 Por qué comando-in / snapshot-out / **evento-out**
 
 `Command`, `GameSnapshot` y `GameEvent` son objetos planos **serializables**: los mismos contratos
-servirán para el futuro backend (despachar local hoy = enviar por WebSocket mañana). Ver `ROADMAP.md` Fase C.
+son los que viajan al servidor de salas: despachar local = enviar por WebSocket.
 
-### 🔄 Reset de zona decidido por el core (límite malas↔buenas)
+### 🔄 Los fósforos se derivan del puntaje
 
-El **core decide** cuándo vaciar/llenar la zona de un equipo y lo **notifica**; la UI solo reacciona.
-Con `buenas(score) = max(0, score − 15)`, las reglas en `core/application/eventRules.ts` (estrategias,
-OCP) emiten eventos al comparar el snapshot `prev → next` (y el `Command`) en cada `dispatch`:
+`createBoardSync` escucha cada cambio de estado (`onStateChange`, síncrono) y llama a
+`reconcileZone(zona, scorePrevio, scoreNuevo)` para el equipo que cambió. Es el **único** lugar que
+pone o saca fósforos: da lo mismo si el punto vino de un tap, un arrastre, otro dispositivo o una
+partida restaurada. Los gestos solo despachan comandos.
 
-- **Entrar a buenas** (cruzar 15→16) → `ZONE_RESET` → la UI **vacía** la zona (el punto nuevo queda como 1º de las buenas).
-- **Volver de buenas** (cruzar 16→15) → `ZONE_FILL` → la UI **rellena** la zona a 15 (malas completas).
+- La cantidad sale del dominio (`puntosDeFase` / `faseVisible`): al cruzar 15→16 la zona se vacía y
+  cuenta desde 1; al volver a 15 se rellena. El core **mantiene el puntaje acumulado**.
+- Un arrastre despacha dentro de `withPreferredMatchstick(id, …)`, para que el fósforo que queda en la
+  mesa (o vuelve al depósito) sea el que el usuario tenía en la mano.
+- Hay **31 fósforos**: 30 para el máximo en mesa (15+15) + 1 de respaldo para anotar el punto del
+  ganador cuando ambos están en 15.
 
-El core **mantiene el puntaje acumulado** (el `score-reference` muestra 15, 16, …). El puente
-`createCoreResetBridge` (suscrito vía `onGameEvent`) traduce cada evento en `clearZone`/`fillZone`.
-Hay **31 fósforos**: 30 para el máximo en mesa (ambos en 15 = 15+15) + 1 de respaldo para anotar el
-punto del ganador cuando ambos están en 15.
+### 🌐 Partida compartida (salas)
+
+```
+Pages (SolidJS) ──POST /rooms──▶ Worker (Hono) ──▶ Durable Object `Room` (1 por sala)
+      ◀──────── WebSocket ─────────────────────▶   el MISMO GameEngine + SQLite + permisos
+```
+
+- **Sesión intercambiable**: `solidGameController` espeja una `GameSession`. La local es el
+  `GameEngine`; la compartida, `RemoteGameSession`. La UI del marcador no distingue entre ambas.
+- **Permisos por link** (`core/domain/permissions.ts`): `full`, `team_a`, `team_b`, `view`. Cada uno es
+  un token al azar dentro del hash `/#/sala/<id>/<token>`, que se borra de la URL al entrar. El
+  **servidor** los hace cumplir; la UI solo los refleja (`puedeAnotar`, `puedeMover`, `visible` en los
+  ítems de configuración). Al agregar un comando hay que decidir quién puede usarlo en `canExecute`.
+- **El servidor es la autoridad**: cada mensaje trae el estado completo. El cliente aplica al instante
+  y, con cada respuesta, parte del estado del servidor y reaplica lo no confirmado.
+- **Sin conexión no se anota**: se ve el último puntaje con "Reconectando…". Al volver, lo pendiente se
+  **descarta** (reenviarlo podría anotar dos veces).
+- **"Nueva Partida"** en una sala manda `NEW_MATCH`: se crea otra sala con links nuevos y cada uno pasa
+  a ella con su mismo permiso (`MOVED`). El link viejo redirige hasta que la sala vence.
+- Una sala sin movimientos se borra a los **7 días** (alarma del Durable Object).
+- **La partida local no se toca** al entrar a una sala: se recupera al salir.
+- **URL del servidor**: `VITE_ROOMS_URL` en el build. Sin ella, en producción no se ofrece compartir; en
+  dev se usa el puerto 8787 de la misma máquina.
+- Si cambia el protocolo de forma incompatible, subir `PROTOCOL_VERSION` (hay PWA con versiones
+  cacheadas) y **publicar el Worker antes que la app**.
 
 ### 🏆 Fin de partida con doble validación (mismo mecanismo de eventos)
 
@@ -185,8 +223,8 @@ reglas reciben también el `Command` para distinguir transiciones idénticas en 
   ganador queda fijo en el límite). Pero el intento igual dispara `VictoryRule` → `MATCH_VICTORY`, así
   que **sumar otra vez no cambia el score y re-muestra el modal**.
 - **"Nueva Partida"** → `finalizarPartida()` despacha `FINALIZE_MATCH`: el core resetea ambos a 0 y emite
-  `MATCH_FINALIZED`. El puente recorre el **registro OCP** `MATCH_FINALIZED_LISTENERS` (limpiar tablero,
-  cerrar modal; futuro: historial/sonido/estadísticas = una línea más en el array, **sin tocar el core**).
+  `MATCH_FINALIZED`. El puente recorre el **registro OCP** `MATCH_FINALIZED_LISTENERS` (cerrar modal;
+  futuro: historial/sonido/estadísticas = una línea más en el array, **sin tocar el core**).
 - **"✕" (cerrar)** → solo `hideVictory()` (presentación): descarta el anuncio sin tocar el puntaje (queda
   en el límite). _El gesto de **−1** sigue disponible para corregir un punto mal anotado_ (`REMOVE_POINTS`
   baja del límite → `winner` vuelve a null → `MATCH_VICTORY_UNDONE` → el juego sigue).
@@ -215,7 +253,7 @@ re-parentan. El posicionamiento visual se logra únicamente con GSAP transforms 
 1. Cada `MatchStick` genera su posición aleatoria en el storage (`positionRandomX/Y`) y crea controles de animación (`createMatchstickAnimation`).
 2. En `onMount`, `createMatchstickLogic` calcula la posición inicial y hace `setPosition` instantáneo; luego registra el `Draggable`.
 3. Al soltar (`onRelease`), `hitTest` decide la zona destino (`#section-A` / `#section-B`).
-4. Si hay zona válida: `commitDrop(toZone)` llama `moveMatchstick(id, toZone)` y despacha al core (`sumarPunto`/`restarPunto`). Es **boundary-aware**: al soltar sobre una zona llena (15) suma primero (cruza a buenas → `ZONE_RESET` la vacía) y coloca el fósforo como 1º de las buenas.
+4. `commitDrop(toZone)` despacha al core (`sumarPunto`/`restarPunto`) prefiriendo ese fósforo; `createBoardSync` acomoda la mesa según el puntaje. Si el fósforo no cambió de lugar (sin permiso, misma zona), rebota.
 5. Un `createEffect(on(..., { defer: true }))` observa el cambio de `zone`/`slotIndex` en el store y calcula la posición del slot destino con `getSlotPosition` (vía `getBoundingClientRect` del div `.matchstickPosition[data-team][data-slot]`), luego anima con `animateToPosition`.
 6. `PointSection` (solo equipo A) mide el primer slot con `ResizeObserver` y lo guarda en `matchstickSize`; ese tamaño determina el ancho/alto de todos los fósforos.
 
@@ -262,9 +300,7 @@ hexagonal: no toca `core/`, `infrastructure/` ni `ui/`.
   colocación→slot 0.3s) y el más largo ganaba, dejándolo en el depósito.
 - `PointSection` ahora expone slots vacíos con `data-team`, `data-slot`, `data-rotation` (sin renderizar `MatchStick` adentro).
   `MatchStickStorage` itera **todos** los fósforos (no solo los del storage).
-- Pendiente (ver `ROADMAP.md` Fase A): derivar los fósforos 100% del puntaje del core; selector de
-  límite 15/30; persistencia en `localStorage`; tests de dominio con Vitest. _(UI de ganador / fin de
-  partida ya implementada: `VictoryModal` + `eventRules` + `MATCH_FINALIZED_LISTENERS`.)_
+- La Fase A del `ROADMAP.md` está completa; de la Fase C quedan hechas las salas en tiempo real.
 - `README.md` todavía describe la arquitectura anterior (vanilla/hexagonal). Tomalo como contexto
   histórico; la fuente de verdad es este `CLAUDE.md` + `ROADMAP.md`.
 

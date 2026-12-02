@@ -7,6 +7,7 @@ import MatchStickStorage from './MatchStickStorage'
 import TeamName from './TeamName'
 import Separator from './Separator'
 import ScoreReference from './ScoreReference'
+import RoomBadge from './RoomBadge'
 import { QuickActionButton, SettingsButton } from './ActionButtons'
 
 const ScoreKeeper = () => {
@@ -42,6 +43,7 @@ const ScoreKeeper = () => {
                 <PointSection team="A" />
                 <Separator orientation="vertical" />
                 <PointSection team="B" />
+                <RoomBadge />
             </div>
             {/* Fila inferior: acción rápida | depósito | configuraciones. En pantallas grandes
                 los botones se reposicionan (CSS) arriba y el depósito recupera todo el ancho. */}

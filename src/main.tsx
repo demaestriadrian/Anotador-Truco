@@ -1,6 +1,7 @@
 import { render } from 'solid-js/web'
 import { registerSW } from 'virtual:pwa-register'
 import App from '@/ui/components/App'
+import { iniciarSalas } from '@/infrastructure/adapters/roomController'
 import { exposeVersion } from '@/appVersion'
 import '@/ui/styles/index.css'
 
@@ -10,5 +11,8 @@ registerSW({ immediate: true })
 
 // Versión consultable desde la consola del navegador (`anotador`).
 exposeVersion()
+
+// Partida compartida: la del link con que se abrió la app, o la que se estaba usando.
+iniciarSalas()
 
 render(() => <App />, document.getElementById('root')!)

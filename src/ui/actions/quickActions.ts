@@ -3,6 +3,7 @@
 // una entrada al array (y su id a la union), sin tocar el botón ni el panel.
 import { settings, toggleSound } from '@/ui/store/settingsStore'
 import { requestConfirm } from '@/ui/store/confirmStore'
+import { puedeAdministrar } from '@/infrastructure/adapters/roomController'
 import { reiniciar } from '@/infrastructure/adapters/solidGameController'
 // Íconos Lucide con import profundo (no carga el set completo en dev).
 import Volume2 from 'lucide-solid/icons/volume-2'
@@ -17,6 +18,7 @@ export interface QuickAction {
     label: string             // nombre visible en el selector del panel
     icon: () => LucideIcon    // reactivo: puede depender de settings (p.ej. Volume2/VolumeX según el estado)
     run: () => void
+    enabled?: () => boolean   // reactivo; sin definir = siempre disponible
 }
 
 // Reiniciar SIEMPRE pide confirmación (evita perder la partida por un toque accidental).
@@ -39,6 +41,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
         label: 'Reiniciar partida',
         icon: () => RotateCcw,
         run: restartMatchWithConfirm,
+        enabled: puedeAdministrar,
     },
 ]
 

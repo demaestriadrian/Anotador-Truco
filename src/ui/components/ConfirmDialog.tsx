@@ -13,12 +13,17 @@ const ConfirmDialog = () => (
                 <div class="confirm-card">
                     <p class="confirm-card__message">{request().message}</p>
                     <div class="confirm-card__actions">
-                        <button class="settings-btn" onClick={dismissConfirm}>
-                            Cancelar
-                        </button>
-                        <button class="settings-btn settings-btn--danger" onClick={acceptConfirm}>
-                            Confirmar
-                        </button>
+                        <Show
+                            when={request().onConfirm}
+                            fallback={<button class="settings-btn" onClick={dismissConfirm}>Entendido</button>}
+                        >
+                            <button class="settings-btn" onClick={dismissConfirm}>
+                                Cancelar
+                            </button>
+                            <button class="settings-btn settings-btn--danger" onClick={acceptConfirm}>
+                                Confirmar
+                            </button>
+                        </Show>
                     </div>
                 </div>
             </div>

@@ -1,5 +1,6 @@
-import { onMount, onCleanup } from 'solid-js'
-import { onGameEvent } from '@/infrastructure/adapters/solidGameController'
+import { createEffect, onMount, onCleanup } from 'solid-js'
+import { gameState, onGameEvent } from '@/infrastructure/adapters/solidGameController'
+import { onRemoteCommand } from '@/infrastructure/adapters/roomController'
 import { showVictory, hideVictory } from '@/ui/store/victoryStore'
 import { playSound } from '@/ui/audio/soundPlayer'
 import { MATCH_FINALIZED_LISTENERS } from '@/ui/lifecycle/matchFinalizedListeners'
@@ -29,4 +30,16 @@ export const createMatchLifecycleBridge = () => {
         })
         onCleanup(unsubscribe)
     })
+
+    // El anuncio no puede sobrevivir al ganador: en una partida compartida el estado también cambia
+    // sin eventos (otro la reinicia, se pasa a una nueva, se vuelve a la local).
+    createEffect(() => {
+        if (!gameState.winner) hideVictory()
+    })
+
+    // Los puntos de otros dispositivos también suenan (el ganador ya tiene su propio sonido).
+    onCleanup(onRemoteCommand((cmd) => {
+        if (cmd.type === 'ADD_POINTS' && !gameState.finished) playSound('add')
+        if (cmd.type === 'REMOVE_POINTS') playSound('remove')
+    }))
 }

@@ -19,6 +19,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["preview"],
       "port": 4173
+    },
+    {
+      "name": "salas (worker)",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["dev:worker"],
+      "port": 8787
     }
   ]
 }

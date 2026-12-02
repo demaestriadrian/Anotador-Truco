@@ -27,12 +27,12 @@ const SettingsPanel = () => (
                 <div class="settings-card__items">
                     <For each={SETTINGS_SECTIONS}>
                         {(section) => {
-                            const items = SETTINGS_ITEMS.filter((i) => i.section === section.id)
+                            const items = () => SETTINGS_ITEMS.filter((i) => i.section === section.id && i.visible?.() !== false)
                             return (
-                                <Show when={items.length > 0}>
+                                <Show when={items().length > 0}>
                                     <section class="settings-section">
                                         <h3 class="settings-section__title">{section.title}</h3>
-                                        <For each={items}>
+                                        <For each={items()}>
                                             {(def) => <Dynamic component={def.Item} />}
                                         </For>
                                     </section>

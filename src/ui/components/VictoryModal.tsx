@@ -2,6 +2,7 @@ import { Show, createEffect } from 'solid-js'
 import confetti from 'canvas-confetti'
 import X from 'lucide-solid/icons/x'
 import { gameState, finalizarPartida } from '@/infrastructure/adapters/solidGameController'
+import { puedeEmpezarOtra } from '@/infrastructure/adapters/roomController'
 import { victory, hideVictory } from '@/ui/store/victoryStore'
 
 // Dispara una andanada de confeti celebratoria: un estallido central + chorros laterales por ~1.2s.
@@ -20,7 +21,8 @@ const lanzarConfeti = () => {
 /**
  * Modal de victoria: reacciona al estado de presentación `victory()` (seteado por el puente de ciclo
  * de vida ante el evento MATCH_VICTORY del core). Anuncia al ganador y ofrece:
- * - "Nueva Partida": finaliza definitivamente y resetea ambos a 0.
+ * - "Nueva Partida": finaliza definitivamente y resetea ambos a 0 (en una partida compartida, lleva
+ *   a todos a una sala nueva).
  * - "✕" (cerrar): solo descarta el anuncio; el puntaje del ganador queda fijo en el límite. Si se
  *   intenta sumar otro punto, el core lo bloquea y re-emite MATCH_VICTORY → el modal vuelve a aparecer.
  */
@@ -46,14 +48,17 @@ const VictoryModal = () => {
                         </button>
                         <p class="victory-card__eyebrow">¡Partida terminada!</p>
                         <h2 class="victory-card__winner">Ganó {gameState.teams[v().teamId].name}</h2>
-                        <div class="victory-card__actions">
-                            <button
-                                class="victory-btn victory-btn--primary"
-                                onClick={() => finalizarPartida()}
-                            >
-                                Nueva Partida
-                            </button>
-                        </div>
+                        {/* En una partida compartida, quien solo mira espera a que la empiece otro. */}
+                        <Show when={puedeEmpezarOtra()}>
+                            <div class="victory-card__actions">
+                                <button
+                                    class="victory-btn victory-btn--primary"
+                                    onClick={() => finalizarPartida()}
+                                >
+                                    Nueva Partida
+                                </button>
+                            </div>
+                        </Show>
                     </div>
                 </div>
             )}

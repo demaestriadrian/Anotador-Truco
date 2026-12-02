@@ -1,0 +1,123 @@
+/* Partida compartida: etiqueta sobre el tablero, panel para compartir y campo para entrar. */
+
+/* Centrada sobre el separador, al pie de las zonas. No intercepta los gestos de anotar. */
+.room-badge {
+  position: absolute;
+  bottom: calc(var(--board-w) * 0.01);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 600;
+  max-width: 90%;
+  padding: 0.25em 0.8em;
+  border-radius: 999px;
+  background: rgba(6, 45, 26, 0.85);
+  color: whitesmoke;
+  font-size: clamp(0.65rem, calc(var(--board-w) * 0.03), 1.1rem);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.room-badge--offline {
+  background: rgba(190, 45, 30, 0.95);
+}
+
+/* ─── Panel para compartir ─── */
+
+.share {
+  margin: 0.75rem var(--settings-inset);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.share__roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.share__role {
+  min-height: 3rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: whitesmoke;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.08s ease;
+}
+
+/* El mismo ámbar que marca lo activo en el resto del panel. */
+.share__role--active {
+  background: linear-gradient(180deg, #ffd76a 0%, #f2b63c 100%);
+  color: #0c4f2f;
+}
+
+/* Fondo blanco propio: los lectores de QR necesitan el contraste y el margen. */
+.share__qr {
+  align-self: center;
+  width: min(100%, 16rem);
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  background: white;
+  overflow: hidden;
+}
+
+.share__qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.share__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.share__actions .settings-btn,
+.share__regenerate {
+  flex: 1;
+  justify-content: center;
+}
+
+.share__regenerate {
+  background: transparent;
+}
+
+/* ─── Entrar con un link ─── */
+
+.join-room {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.7rem var(--settings-inset);
+}
+
+.join-room__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.25);
+  color: whitesmoke;
+  /* 16px: con menos, iOS hace zoom al enfocar. */
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.join-room__input::placeholder {
+  color: rgba(245, 245, 245, 0.55);
+  font-size: 0.85rem;
+}
+
+.join-room .settings-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

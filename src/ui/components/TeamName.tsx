@@ -1,5 +1,6 @@
 import { createSignal, onCleanup } from 'solid-js'
 import { gameState, cambiarNombre } from '@/infrastructure/adapters/solidGameController'
+import { puedeAnotar } from '@/infrastructure/adapters/roomController'
 import { MAX_NOMBRE, NOMBRES_POR_DEFECTO, type TeamId } from '@/core/domain/constants'
 import '@/ui/styles/scorekeeper.css'
 
@@ -50,6 +51,7 @@ const TeamName = (props: TeamNameProps) => {
                 }}
                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                 maxLength={MAX_NOMBRE}
+                disabled={!puedeAnotar(props.teamId)}
             />
         </div>
     )

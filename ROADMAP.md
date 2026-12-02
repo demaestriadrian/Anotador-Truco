@@ -28,8 +28,8 @@ Marcador local funcionando sobre **arquitectura hexagonal con el core como autor
   transforms (`overwrite:true`); `createEffect` reactivo dispara la animación cuando cambia `zone`/`slotIndex`.
 - [x] **Gestos de input desacoplados** (SRP/OCP): tap/click = +1, two-finger/click-der = −1, y arrastre
   asistido (`gestureRecognizer` + detectores como estrategias), conviviendo con el drag & drop.
-- [x] **Reset de zona decidido por el core** (`evento-out`): al cruzar el límite malas↔buenas (15↔16)
-  el core emite `ZONE_RESET`/`ZONE_FILL` y la UI vacía/llena la zona; el puntaje sigue acumulado.
+- [x] **La mesa se deriva del puntaje**: al cruzar el límite malas↔buenas (15↔16) la zona se vacía o se
+  rellena sola; el puntaje sigue acumulado.
 - [x] **Fin de partida con doble validación** (`evento-out`): al llegar al límite el core emite
   `MATCH_VICTORY` (no borra nada) → modal de ganador con confeti. El puntaje del ganador queda
   **bloqueado en el límite** (`addPoints` no-op si terminó; reintentar re-muestra el modal). "Nueva
@@ -46,15 +46,14 @@ Marcador local funcionando sobre **arquitectura hexagonal con el core como autor
 
 ### Fase A — Completar el marcador local _(corto plazo)_
 El core ya soporta casi todo; falta exponerlo en la UI y endurecerlo.
-- [ ] **Selector de límite 15/30** en la UI (el core ya tiene `cambiarLimite`).
+- [x] **Selector de límite 15/30** en la UI.
 - [x] **UI de ganador / fin de partida** — modal de victoria con confeti, doble validación
   (finalizar vs. cerrar; puntaje bloqueado en el límite) y pipeline de finalización extensible
   (`MATCH_FINALIZED_LISTENERS`).
-- [ ] **Fósforos 100% derivados del core**: que el conteo de fósforos se reconstruya desde el
-  puntaje del core (hoy la presentación lo acompaña, no lo deriva).
-- [ ] **Persistencia local** en `localStorage` (sobrevivir a recargas).
+- [x] **Fósforos 100% derivados del core** (`createBoardSync` + `reconcileZone`).
+- [x] **Persistencia local** en `localStorage` (sobrevivir a recargas).
 - [x] ~~Pulir errores visuales de las animaciones Flip~~ — resuelto al eliminar Flip del drag.
-- [ ] **Tests de dominio con Vitest** (el `GameEngine` es puro → fácil de testear:
+- [x] **Tests de dominio con Vitest** (el `GameEngine` es puro → fácil de testear:
   clamp de puntos, transición malas→buenas, ganador a 15 y a 30).
 
 ### Fase B — Reglas del Truco _(mediano plazo)_
@@ -67,13 +66,14 @@ Extender el dominio de "marcador" a "motor de reglas", aprovechando la base hexa
 
 ### Fase C — Backend & sincronización _(Cloudflare + Hono)_
 El objetivo grande: dos instancias en tiempo real reusando el core.
-- [ ] **Servidor con Hono sobre Cloudflare Workers**.
-- [ ] **Tiempo real con Durable Objects + WebSockets** (patrón de CF): el `GameEngine` corre dentro
+- [x] **Servidor con Hono sobre Cloudflare Workers** (`worker/`).
+- [x] **Tiempo real con Durable Objects + WebSockets** (patrón de CF): el `GameEngine` corre dentro
   del Durable Object como autoridad compartida.
-- [ ] **Reusar el core tal cual**: los mismos `Command` y `GameSnapshot` viajan por el socket.
-- [ ] **Salas (rooms)** por código o QR compartible.
-- [ ] **Sincronización optimista**: la UI aplica el comando local y corrige si el server lo rechaza.
-- [ ] **Monorepo con pnpm workspaces**: `client` / `server` / `shared` (el dominio reutilizable).
+- [x] **Reusar el core tal cual**: los mismos `Command` y `GameSnapshot` viajan por el socket.
+- [x] **Salas (rooms)** por link o QR, con permiso por link: anotar en los dos equipos, en uno, o solo ver.
+- [x] **Sincronización optimista**: la UI aplica el comando local y corrige si el server lo rechaza.
+- [ ] ~~Monorepo con pnpm workspaces~~ — no hizo falta: `worker/` importa `src/core` con el alias `@/`.
+  Reconsiderar si aparece un tercer consumidor del core.
 
 ### Fase D — Experiencia móvil & PWA _(largo plazo)_
 - [ ] **Touch events** afinados para los fósforos en pantallas táctiles.
@@ -84,7 +84,7 @@ El objetivo grande: dos instancias en tiempo real reusando el core.
 
 ## 🏗️ Evolución de la arquitectura
 
-### Hoy — Cliente monolítico (core en el navegador)
+### Partida local — Core en el navegador
 ```mermaid
 graph LR
     UI["UI SolidJS"] -->|comando| Engine["GameEngine (core)"]
@@ -92,8 +92,8 @@ graph LR
     Engine --> Domain["Dominio: Match / Team"]
 ```
 
-### Mañana — Cliente-servidor sincronizado (Cloudflare)
-El **mismo core** se mueve al servidor; el cliente pasa a ser una vista optimista.
+### Partida compartida — Cliente-servidor sincronizado (Cloudflare)
+El **mismo core** corre también en el servidor; el cliente pasa a ser una vista optimista.
 ```mermaid
 graph TD
     ClientA["Cliente A (móvil)"] <-->|WebSocket| DO["Durable Object - Hono"]
@@ -101,21 +101,6 @@ graph TD
     DO --> Engine["GameEngine compartido"]
     Engine --> Domain["Dominio (reglas reutilizables)"]
 ```
-
-### 📂 Estructura proyectada (monorepo pnpm)
-```
-/
-├── packages/
-│   ├── client/          # App actual (SolidJS)
-│   │   ├── src/ui/       # Componentes visuales + adaptador SolidJS
-│   │   └── src/infrastructure/
-│   ├── server/          # Backend Hono en Cloudflare Workers
-│   │   └── src/         # Durable Object que hospeda el GameEngine
-│   └── shared/          # Código compartido
-│       └── core/        # Dominio + GameEngine + tipos (¡el core de hoy!)
-```
-> El `src/core/` actual es exactamente lo que migrará a `shared/core/`. Por eso se construyó sin
-> dependencias de SolidJS ni del DOM.
 
 ## 🛠️ Decisiones de stack
 
