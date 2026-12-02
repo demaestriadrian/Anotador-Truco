@@ -26,3 +26,6 @@ dist-ssr
 # graphify - grafo de conocimiento (artefacto local generado)
 graphify-out/
 
+
+# Estado local de wrangler (salas de prueba)
+.wrangler

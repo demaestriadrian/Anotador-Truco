@@ -21,6 +21,10 @@ export type Command =
   | { type: 'RESET' }
   | { type: 'FINALIZE_MATCH' }   // finalización definitiva: confirma el fin y resetea ambos a 0
 
+// Comandos que acepta una partida compartida. Ahí no se finaliza en el lugar: "Nueva Partida" abre
+// otra sala (ver `NEW_MATCH` en protocol.ts).
+export type RoomCommand = Exclude<Command, { type: 'FINALIZE_MATCH' }>
+
 // Snapshot inmutable y serializable del estado de un equipo dentro del juego.
 export interface TeamSnapshot { id: TeamId; name: string; score: number; phase: Phase }
 

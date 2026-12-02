@@ -17,6 +17,10 @@ import type {
   TeamSnapshot,
 } from '@/core/ports/types';
 
+// Tope de la bitácora (una partida ronda las 60 anotaciones). Evita que crezca sin límite: en una
+// partida compartida viaja entera con cada punto.
+const MAX_HISTORIAL = 500;
+
 export class GameEngine {
   // Única fuente de verdad del marcador.
   private readonly match: Match;
@@ -92,15 +96,26 @@ export class GameEngine {
     const next = this.buildSnapshot();
     this.notify(next);
 
-    // Las reglas deciden los eventos de dominio; el engine solo orquesta y emite. (Síncrono: la UI
-    // ya reaccionó al evento cuando `dispatch` retorna.)
-    for (const rule of this.rules) {
-      for (const event of rule.evaluate(prev, next, cmd)) this.notifyEvent(event);
-    }
+    this.evaluateRules(prev, next, cmd);
 
     // Persistir el estado resultante de cada comando (RESET/FINALIZE guardan el 0-0: consistente).
-    this.persistence?.save(this.buildPersistedState());
+    this.persistence?.save(this.getPersistedState());
 
+    return next;
+  }
+
+  // Adopta un estado decidido por otra autoridad (el servidor de una partida compartida).
+  // Si llega acompañado del comando que lo provocó, evalúa las reglas como si se hubiera
+  // despachado acá: así el punto ganador de otro dispositivo también anuncia la victoria.
+  // No persiste: lo guarda quien tomó la decisión.
+  sync(state: PersistedMatchState, cmd?: Command): GameSnapshot {
+    const prev = this.buildSnapshot();
+    this.match.hydrate(state);
+    this.history = [...(state.history ?? [])];
+
+    const next = this.buildSnapshot();
+    this.notify(next);
+    if (cmd) this.evaluateRules(prev, next, cmd);
     return next;
   }
 
@@ -123,6 +138,14 @@ export class GameEngine {
     return () => {
       this.eventListeners.delete(fn);
     };
+  }
+
+  // Las reglas deciden los eventos de dominio; el engine solo orquesta y emite. (Síncrono: la UI
+  // ya reaccionó al evento cuando `dispatch` retorna.)
+  private evaluateRules(prev: GameSnapshot, next: GameSnapshot, cmd: Command): void {
+    for (const rule of this.rules) {
+      for (const event of rule.evaluate(prev, next, cmd)) this.notifyEvent(event);
+    }
   }
 
   // Notifica a todos los suscriptores con el snapshot recién calculado.
@@ -158,17 +181,18 @@ export class GameEngine {
       scoreAfter: team.score,
       timestamp: this.clock(),
     });
+    if (this.history.length > MAX_HISTORIAL) this.history.shift();
   }
 
-  // Construye el estado mínimo persistible (nombres, scores, límite); lo derivado no se guarda.
-  private buildPersistedState(): PersistedMatchState {
+  // Estado mínimo serializable (nombres, scores, límite, historial); lo derivado no se incluye.
+  getPersistedState(): PersistedMatchState {
     return {
       teams: {
         team_a: { name: this.match.teamA.name, score: this.match.teamA.score },
         team_b: { name: this.match.teamB.name, score: this.match.teamB.score },
       },
       limit: this.match.limit,
-      history: this.history,
+      history: [...this.history],
     };
   }
 
