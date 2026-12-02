@@ -1,5 +1,4 @@
-import { onMount, For } from 'solid-js'
-import { setMatchstickSize } from '@/ui/store/presentationStore'
+import { For } from 'solid-js'
 
 interface PointSectionProps {
     team: 'A' | 'B'
@@ -8,23 +7,6 @@ interface PointSectionProps {
 const SLOT_ROTATIONS = [0, 90, 180, 270, 45]
 
 const PointSection = (props: PointSectionProps) => {
-    let slotRef: HTMLDivElement | undefined
-
-    onMount(() => {
-        if (props.team !== 'A' || !slotRef) return
-
-        const updateSize = () => {
-            if (slotRef) {
-                const { width, height } = slotRef.getBoundingClientRect()
-                setMatchstickSize({ width, height })
-            }
-        }
-
-        const observer = new ResizeObserver(updateSize)
-        observer.observe(slotRef)
-        updateSize()
-    })
-
     return (
         <section id={`section-${props.team}`}>
             <For each={[1, 2, 3]}>
@@ -33,7 +15,6 @@ const PointSection = (props: PointSectionProps) => {
                         <For each={[0, 1, 2, 3, 4]}>
                             {(slotIndex) => {
                                 const globalIndex = (groupId - 1) * 5 + slotIndex
-                                const isRefSlot = props.team === 'A' && groupId === 1 && slotIndex === 0
 
                                 return (
                                     <div
@@ -41,7 +22,6 @@ const PointSection = (props: PointSectionProps) => {
                                         data-team={props.team}
                                         data-slot={globalIndex}
                                         data-rotation={SLOT_ROTATIONS[slotIndex]}
-                                        ref={(el) => { if (isRefSlot) slotRef = el }}
                                     />
                                 )
                             }}

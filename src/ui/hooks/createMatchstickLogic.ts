@@ -20,6 +20,7 @@ interface StorageOrigin {
 const getSlotPosition = (
     zone: 'A' | 'B',
     slotIndex: number,
+    size: { width: number; height: number },
     storage: HTMLElement
 ): AnimationTarget | null => {
     const slot = document.querySelector(
@@ -32,15 +33,13 @@ const getSlotPosition = (
 
     const slotCenterX = slotRect.left + slotRect.width / 2
     const slotCenterY = slotRect.top + slotRect.height / 2
-    const slotWidth = slot.offsetWidth
-    const slotHeight = slot.offsetHeight
     const rotation = parseFloat(slot.dataset.rotation || '0')
 
     return {
-        x: slotCenterX - slotWidth / 2 - storageRect.left,
-        y: slotCenterY - slotHeight / 2 - storageRect.top,
-        width: slotWidth,
-        height: slotHeight,
+        x: slotCenterX - size.width / 2 - storageRect.left,
+        y: slotCenterY - size.height / 2 - storageRect.top,
+        width: size.width,
+        height: size.height,
         rotation,
     }
 }
@@ -59,8 +58,9 @@ export const createMatchstickLogic = (
     animation: MatchstickAnimationControls,
     randomPos: StorageOrigin
 ) => {
-    let origin: AnimationTarget | null = null
     let initialized = false
+    // true mientras sigue al dedo en un arrastre asistido (el directo lo informa su Draggable).
+    let assisted = false
 
     const getStorage = (): HTMLElement | null =>
         document.getElementById('matchstick-storage')
@@ -83,6 +83,17 @@ export const createMatchstickLogic = (
         }
     }
 
+    /** Dónde va el fósforo ahora, medido sobre el layout actual. */
+    const currentTarget = (): AnimationTarget | null => {
+        const data = getData()
+        const size = presentationState.matchstickSize
+        const storage = getStorage()
+        if (!data || !size || !storage) return null
+
+        if (data.zone === 'storage') return calculateOrigin(size, storage)
+        return data.slotIndex === null ? null : getSlotPosition(data.zone, data.slotIndex, size, storage)
+    }
+
     // ─── Drag & Drop ───
 
     const resolveTargetZone = (draggable: DraggableParam): 'A' | 'B' | null => {
@@ -92,17 +103,8 @@ export const createMatchstickLogic = (
     }
 
     const snapBackToCurrent = () => {
-        const data = getData()
-        if (!data) return
-
-        if (data.zone === 'storage' && origin) {
-            animation.animateSnapBack(origin)
-        } else if (data.zone !== 'storage' && data.slotIndex !== null) {
-            const storage = getStorage()
-            if (!storage) return
-            const pos = getSlotPosition(data.zone, data.slotIndex, storage)
-            if (pos) animation.animateSnapBack(pos)
-        }
+        const target = currentTarget()
+        if (target) animation.animateSnapBack(target)
     }
 
     // Confirma el destino del fósforo. Compartido por el Draggable de GSAP (drag directo) y por
@@ -188,12 +190,9 @@ export const createMatchstickLogic = (
         const el = getElement()
         if (!el) return
 
-        const storage = getStorage()
-        const size = presentationState.matchstickSize
-        if (storage && size) {
-            origin = calculateOrigin(size, storage)
-            animation.setPosition(origin)
-        }
+        // Con una partida restaurada puede arrancar directamente en un slot.
+        const target = currentTarget()
+        if (target) animation.setPosition(target)
 
         animation.initDraggable(handleRelease)
         initialized = true
@@ -202,62 +201,59 @@ export const createMatchstickLogic = (
         // Registrar el handle para que el arrastre asistido pueda enganchar este fósforo.
         const data = getData()
         if (data) {
+            consumeInstantSnap(data.id)
             registerMatchstick(data.id, {
                 // El Draggable propio no se toca: el pointerdown no cayó sobre el fósforo.
-                beginAssisted: (x, y) => moveToPointer(x, y),
+                beginAssisted: (x, y) => {
+                    assisted = true
+                    moveToPointer(x, y)
+                },
                 moveTo: (x, y) => moveToPointer(x, y),
-                drop: (zone) => commitDrop(zone),
+                drop: (zone) => {
+                    assisted = false
+                    commitDrop(zone)
+                },
             })
         }
     })
 
     // Posicionamiento reactivo: anima cuando zone/slotIndex cambian
     createEffect(on(
-        () => ({
-            zone: getData()?.zone,
-            slotIndex: getData()?.slotIndex,
-            size: presentationState.matchstickSize,
-        }),
-        () => {
+        () => ({ zone: getData()?.zone, slotIndex: getData()?.slotIndex }),
+        ({ zone }) => {
             if (!initialized) return
 
             const data = getData()
-            const el = getElement()
-            const size = presentationState.matchstickSize
-            if (!data || !el || !size) return
+            const target = currentTarget()
+            if (!data || !target) return
 
-            const storage = getStorage()
-            if (!storage) return
-
-            if (data.zone === 'storage') {
-                origin = calculateOrigin(size, storage)
-                animation.disableDraggable()
-                if (consumeInstantSnap(data.id)) {
-                    animation.setPosition(origin)
-                    enableDraggable()
-                } else {
-                    animation.animateToPosition(
-                        origin,
-                        ANIMATION_DURATION.RETURN_TO_STORAGE,
-                        () => enableDraggable()
-                    )
-                }
-            } else if (data.slotIndex !== null) {
-                const pos = getSlotPosition(data.zone, data.slotIndex, storage)
-                if (pos) {
-                    animation.disableDraggable()
-                    if (consumeInstantSnap(data.id)) {
-                        animation.setPosition(pos)
-                        enableDraggable()
-                    } else {
-                        animation.animateToPosition(
-                            pos,
-                            ANIMATION_DURATION.MOVE_TO_SLOT,
-                            () => enableDraggable()
-                        )
-                    }
-                }
+            animation.disableDraggable()
+            if (consumeInstantSnap(data.id)) {
+                animation.setPosition(target)
+                enableDraggable()
+            } else {
+                animation.animateToPosition(
+                    target,
+                    zone === 'storage' ? ANIMATION_DURATION.RETURN_TO_STORAGE : ANIMATION_DURATION.MOVE_TO_SLOT,
+                    () => enableDraggable()
+                )
             }
+        },
+        { defer: true }
+    ))
+
+    // Cambio de layout (tamaño de ventana, giro, barras del navegador): se reubica sin animar, para
+    // acompañar al CSS en el mismo frame. Si está en la mano no se toca: al soltarlo se recalcula.
+    createEffect(on(
+        () => presentationState.layoutVersion,
+        () => {
+            if (!initialized || assisted || animation.isHeld()) return
+
+            const target = currentTarget()
+            if (!target) return
+            animation.setPosition(target)
+            // setPosition corta la animación en curso, que era la que lo volvía a habilitar.
+            enableDraggable()
         },
         { defer: true }
     ))

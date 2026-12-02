@@ -107,6 +107,9 @@ export const createMatchstickAnimation = (getElement: () => HTMLElement | undefi
         draggableInstance?.[0]?.disable()
     }
 
+    /** true mientras el usuario lo tiene agarrado. */
+    const isHeld = (): boolean => draggableInstance?.[0]?.isPressed ?? false
+
     const hitTest = (draggable: Draggable, target: string, threshold: string): boolean => {
         return draggable.hitTest(target, threshold)
     }
@@ -125,6 +128,7 @@ export const createMatchstickAnimation = (getElement: () => HTMLElement | undefi
         initDraggable,
         enableDraggable,
         disableDraggable,
+        isHeld,
         hitTest,
         destroyDraggable,
     }

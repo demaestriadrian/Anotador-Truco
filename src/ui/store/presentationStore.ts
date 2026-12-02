@@ -17,6 +17,8 @@ export interface MatchStickData {
 interface PresentationState {
     matches: MatchStickData[]
     matchstickSize: { width: number; height: number } | null
+    // Sube cada vez que el tablero se reacomoda, aunque los fósforos midan lo mismo.
+    layoutVersion: number
 }
 
 const generateInitialMatches = (): MatchStickData[] => {
@@ -31,6 +33,7 @@ const generateInitialMatches = (): MatchStickData[] => {
 const [presentationState, setPresentationState] = createStore<PresentationState>({
     matches: generateInitialMatches(),
     matchstickSize: null,
+    layoutVersion: 0,
 })
 
 /**
@@ -153,8 +156,12 @@ export const reconcileZone = (zone: Zone, prevScore: number, nextScore: number, 
     }
 }
 
-export const setMatchstickSize = (size: { width: number; height: number } | null) => {
-    setPresentationState('matchstickSize', size)
+/** Registra un cambio de layout del tablero: cada fósforo se reubica en su lugar. */
+export const updateBoardLayout = (size: { width: number; height: number }) => {
+    setPresentationState(produce((state) => {
+        state.matchstickSize = size
+        state.layoutVersion++
+    }))
 }
 
 export { presentationState }

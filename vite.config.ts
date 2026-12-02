@@ -87,6 +87,11 @@ export default defineConfig({
     // Respeta la variable PORT si está definida (p. ej. tooling de preview); si no, usa 5500.
     port: Number(process.env.PORT) || 5500
   },
+  build: {
+    // Los defaults de Vite 7 con Safari más atrás: hay iPhone que se quedaron en iOS 15. 15.4 es el
+    // mínimo real de la app (`svh`/`dvh` y `crypto.randomUUID`).
+    target: ['chrome107', 'edge107', 'firefox104', 'safari15.4']
+  },
   css: {
     preprocessorOptions: {
       less: {

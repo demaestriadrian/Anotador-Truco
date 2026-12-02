@@ -1,7 +1,10 @@
 .scorekeeper {
-  aspect-ratio: 9/16;
+  /* Ancho explícito y no `aspect-ratio`: dentro de un flex Safari lo resuelve distinto, y así
+     coincide siempre con la unidad que usa el contenido. */
+  width: var(--board-w);
+  flex-shrink: 0;
   height: 100%;
-  max-width: 100svw;
+  padding-top: var(--safe-top);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -86,7 +89,7 @@
   background: transparent;
   border: none;
   /* ≈5.1% del ancho del tablero (equivale a 1.2rem en móvil, la referencia que se buscaba). */
-  font-size: clamp(0.95rem, calc(var(--board-w) * 0.051), 2.1rem);
+  font-size: clamp(0.55rem, calc(var(--board-w) * 0.051), 2.1rem);
   text-align: center;
   font-weight: 600;
   color: whitesmoke;
@@ -94,6 +97,12 @@
   font-family: inherit;
   text-transform: uppercase;
   letter-spacing: 0.05em; /* relativo a la fuente: acompaña el escalado */
+}
+
+/* Safari pinta los inputs deshabilitados (quien solo mira la partida) grises y casi transparentes. */
+.team-name-input:disabled {
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
 }
 
 /* Los nombres arrancan del lado del límite: el de la izquierda termina contra él y el de la
@@ -113,7 +122,7 @@
   align-self: center;
   line-height: 1; /* sin interlineado propio, para no estirar el header */
   /* ≈10.7% del ancho del tablero (equivale a 2.5rem en móvil). */
-  font-size: clamp(1.75rem, calc(var(--board-w) * 0.107), 4.25rem);
+  font-size: clamp(1.1rem, calc(var(--board-w) * 0.107), 4.25rem);
   font-weight: 800;
   color: rgba(255, 255, 255, 0.3); /* Subtle watermark style */
   text-align: center;

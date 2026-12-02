@@ -1,5 +1,6 @@
 import { gameState } from '@/infrastructure/adapters/solidGameController'
 import { createScoreboardGestures } from '@/ui/hooks/createScoreboardGestures'
+import { createBoardLayout } from '@/ui/hooks/createBoardLayout'
 import { createBoardSync } from '@/ui/hooks/createBoardSync'
 import { createMatchLifecycleBridge } from '@/ui/hooks/createMatchLifecycleBridge'
 import PointSection from './PointSection'
@@ -16,6 +17,9 @@ const ScoreKeeper = () => {
     // Gestos de puntaje (tap/click) y arrastre asistido sobre toda la zona de juego.
     createScoreboardGestures(() => rootRef)
 
+    // Reubica los fósforos cuando el tablero cambia de tamaño.
+    createBoardLayout(() => rootRef)
+
     // Acomoda los fósforos según el puntaje del core (incluida la partida restaurada al abrir).
     createBoardSync()
 
@@ -23,7 +27,7 @@ const ScoreKeeper = () => {
     createMatchLifecycleBridge()
 
     return (
-        <div class="scorekeeper" ref={rootRef} style={{ 'touch-action': 'none' }}>
+        <div class="scorekeeper" ref={rootRef}>
             {/* Grid de 2 filas (ver scorekeeper.css): arriba los indicadores de fase, abajo los
                 nombres y el límite, alineados contra la línea inferior. */}
             <header class="score-header">

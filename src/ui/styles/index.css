@@ -20,9 +20,10 @@
 
 :root {
   /* ⭐ Unidad base de escala: el ancho REAL del tablero.
-     Replica en CSS lo que resuelve el layout de `.scorekeeper` (aspect-ratio 9/16 + height 100%
-     + max-width 100svw): el tablero es tan ancho como permita el alto, salvo que la pantalla sea
-     más angosta.
+     El tablero es 9/16: tan ancho como permita el alto, salvo que la pantalla sea más angosta.
+     El alto útil descuenta las zonas seguras. En Safari estas aparecen recién cuando se esconden
+     las barras; como `svh` ya supone las barras visibles, el `min` evita que el tablero cambie de
+     tamaño cada vez que eso pasa.
 
      Todo el contenido del tablero se dimensiona como FRACCIÓN de esta variable en vez de usar
      tamaños fijos en rem. Así el tablero se ve igual en móvil, tablet y PC —solo más grande—,
@@ -30,7 +31,14 @@
 
      Se define en :root (y no como container query) para que también la puedan usar los botones
      `position: fixed` de escritorio, que se posicionan respecto al viewport. */
-  --board-w: min(100svw, calc(100svh * 9 / 16));
+  --board-w: min(100svw, calc(min(100svh, 100dvh - var(--safe-top) - var(--safe-bottom)) * 9 / 16));
+
+  /* Zonas que tapan el notch / Dynamic Island y la barra de inicio del iPhone. La página ocupa toda
+     la pantalla (`viewport-fit=cover`), así que esquivarlas corre por nuestra cuenta. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 
   /* Escala al presionar (ver "feedback táctil" al final del archivo).
      `wide` es para elementos anchos —filas y botones full-width—: un 0.9 ahí
@@ -43,6 +51,11 @@ html {
   width: 100dvw;
   height: 100dvh;
   background-color: #106138;
+  /* Safari agranda los textos por su cuenta al girar el iPhone. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Sin rebote elástico al arrastrar más allá del borde. */
+  overscroll-behavior: none;
 }
 
 body {
@@ -53,17 +66,6 @@ body {
   justify-content: center;
   overflow: hidden;
   box-sizing: border-box;
-}
-
-#referenceDrag {
-  position: absolute;
-  top: 10svh;
-  left: 0;
-  width: 100svw;
-  height: 100svh;
-  background-color: red;
-  opacity: 0;
-  z-index: -1;
 }
 
 #root {

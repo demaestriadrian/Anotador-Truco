@@ -125,10 +125,10 @@ src/
 │       └── roomController.ts      # Crear/entrar/salir de una sala, links, y `puedeAnotar`/`puedeAdministrar`
 └── ui/                            # Presentación (SolidJS)
     ├── components/
-    │   ├── App.tsx                # Raíz; monta ScoreKeeper + VictoryModal + #referenceDrag
+    │   ├── App.tsx                # Raíz; monta ScoreKeeper + VictoryModal + paneles
     │   ├── ScoreKeeper.tsx        # Layout; lee gameState; monta gestos + puentes de reset y de ciclo de vida
     │   ├── VictoryModal.tsx       # Modal de fin de partida: anuncio de ganador + confeti + 2 botones (doble validación)
-    │   ├── PointSection.tsx       # Zona de un equipo: 3 grupos × 5 slots; mide tamaño de slot
+    │   ├── PointSection.tsx       # Zona de un equipo: 3 grupos × 5 slots vacíos
     │   ├── MatchStick.tsx         # Un fósforo (imagen) + drag + animación
     │   ├── MatchStickStorage.tsx  # Depósito (expone id="matchstick-storage")
     │   ├── TeamName.tsx           # Input de nombre → cambiarNombre()
@@ -137,6 +137,7 @@ src/
     │   ├── createMatchstickLogic.ts        # Drag & drop: hitTest, commitDrop (boundary-aware), arrastre asistido, posicionamiento reactivo
     │   ├── createMatchstickAnimation.ts    # Animaciones GSAP puras: setPosition, animateToPosition (overwrite:true), Draggable
     │   ├── createScoreboardGestures.ts     # Composition root de input: rutea gesto → acción
+    │   ├── createBoardLayout.ts           # Observa el tamaño del tablero y avisa a los fósforos que se reubiquen
     │   ├── createBoardSync.ts              # Deriva los fósforos del puntaje: único lugar que los pone o saca
     │   └── createMatchLifecycleBridge.ts   # Puente: eventos de CICLO DE VIDA (MATCH_VICTORY/UNDONE/FINALIZED) → modal + pipeline
     ├── input/
@@ -255,7 +256,13 @@ re-parentan. El posicionamiento visual se logra únicamente con GSAP transforms 
 3. Al soltar (`onRelease`), `hitTest` decide la zona destino (`#section-A` / `#section-B`).
 4. `commitDrop(toZone)` despacha al core (`sumarPunto`/`restarPunto`) prefiriendo ese fósforo; `createBoardSync` acomoda la mesa según el puntaje. Si el fósforo no cambió de lugar (sin permiso, misma zona), rebota.
 5. Un `createEffect(on(..., { defer: true }))` observa el cambio de `zone`/`slotIndex` en el store y calcula la posición del slot destino con `getSlotPosition` (vía `getBoundingClientRect` del div `.matchstickPosition[data-team][data-slot]`), luego anima con `animateToPosition`.
-6. `PointSection` (solo equipo A) mide el primer slot con `ResizeObserver` y lo guarda en `matchstickSize`; ese tamaño determina el ancho/alto de todos los fósforos.
+6. `createBoardLayout` observa (`ResizeObserver`) el tablero y sus partes: guarda el tamaño del slot en `matchstickSize` (ancho/alto de todos los fósforos) y sube `layoutVersion`. Con cada cambio, los fósforos se reubican **al instante** en su slot o en el depósito, salvo el que esté en la mano. No alcanza con mirar el tamaño del slot: si solo cambia el alto, los slots se mueven sin cambiar de tamaño.
+
+### 🍎 Safari / iPhone
+
+- **Zonas seguras**: con `viewport-fit=cover` la página ocupa toda la pantalla. El notch y la barra de inicio se esquivan con `--safe-top/right/bottom/left` (en `index.css`); todo lo que toque un borde tiene que usarlas.
+- **`--board-w`** es la única fuente del ancho del tablero. No usar `aspect-ratio` dentro de los flex: Safari lo resuelve distinto.
+- **Mínimo soportado: Safari 15.4** (`svh`/`dvh`, `crypto.randomUUID`), fijado en `build.target`.
 
 ## 📱 PWA (instalable + offline)
 

@@ -1,6 +1,11 @@
 .matchstick {
   display: block;
   position: absolute;
+  /* Capa propia permanente: si no, Safari vuelve a dibujar la sombra al empezar y al terminar cada
+     movimiento, y se ve como un parpadeo. */
+  will-change: transform;
+  /* Mantenerlo apretado para arrastrar no abre el menú de imagen de iOS. */
+  -webkit-touch-callout: none;
   /* La sombra escala con el tablero, igual que el fósforo (antes usaba svh: en pantallas
      anchas quedaba desproporcionada respecto al fósforo, que escala con el ancho). */
   filter: drop-shadow(
@@ -25,8 +30,11 @@
 }
 
 .containerMatchstick {
-  width: 80%;
-  aspect-ratio: 1;
+  /* 80% del ancho de una zona. Con las dos medidas explícitas el grupo es siempre cuadrado: con
+     `aspect-ratio` Safari podía aplastarlo cuando falta alto. */
+  width: calc(var(--board-w) * 0.387);
+  height: calc(var(--board-w) * 0.387);
+  flex-shrink: 0;
   position: relative;
 
   .matchstickPosition {

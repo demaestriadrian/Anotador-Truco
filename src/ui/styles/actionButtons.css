@@ -7,7 +7,9 @@
 .bottom-bar {
   width: 100%;
   flex: none;
-  height: calc(var(--board-w) * 0.248);
+  /* La fila llega hasta el borde de la pantalla (los fósforos siguen asomando desde abajo); los que
+     esquivan la barra de inicio del iPhone son los botones. */
+  height: calc(var(--board-w) * 0.248 + var(--safe-bottom));
   display: flex;
   align-items: center;
   gap: calc(var(--board-w) * 0.012);
@@ -25,6 +27,7 @@
   width: clamp(2.4rem, calc(var(--board-w) * 0.117), 4.5rem);
   height: clamp(2.4rem, calc(var(--board-w) * 0.117), 4.5rem);
   flex-shrink: 0;
+  margin-bottom: var(--safe-bottom);
   display: grid;
   place-items: center;
   padding: 0;
@@ -54,14 +57,14 @@
   /* El tamaño ya escala con el tablero: acá solo cambia la POSICIÓN. */
   .action-btn {
     position: fixed;
-    top: 1rem;
+    top: calc(1rem + var(--safe-top));
   }
 
   .action-btn--quick {
-    left: 1rem;
+    left: calc(1rem + var(--safe-left));
   }
 
   .action-btn--settings {
-    right: 1rem;
+    right: calc(1rem + var(--safe-right));
   }
 }

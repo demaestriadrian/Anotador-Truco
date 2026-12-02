@@ -50,7 +50,7 @@
 }
 
 /* Drawer: panel lateral de altura completa que entra deslizando desde la derecha.
-   Sin padding propio: el header queda fijo y solo scrollea el cuerpo. */
+   Sin más padding que las zonas seguras: el header queda fijo y solo scrollea el cuerpo. */
 .settings-card {
   /* Padding lateral de las filas. El cuerpo del drawer casi no tiene padding propio: lo pone
      cada fila, así el fondo que se pinta al tocarla es MÁS ANCHO que su contenido y queda como
@@ -60,6 +60,8 @@
   --settings-inset: 0.75rem;
   width: min(85vw, 24rem);
   height: 100%;
+  /* El fondo llega a los bordes; el contenido esquiva el notch y la barra de inicio. */
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
   border-right: none;
   border-radius: 1rem 0 0 1rem;
   overflow: hidden;
@@ -123,6 +125,7 @@
 .settings-card__items {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.5rem 0.5rem 1.5rem;
 }
 
