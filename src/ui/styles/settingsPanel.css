@@ -126,6 +126,7 @@
   flex: 1;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y; /* scrollea, pero sin zoom */
   padding: 0.5rem 0.5rem 1.5rem;
 }
 

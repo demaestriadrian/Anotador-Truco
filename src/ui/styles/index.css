@@ -56,6 +56,20 @@ html {
   text-size-adjust: 100%;
   /* Sin rebote elástico al arrastrar más allá del borde. */
   overscroll-behavior: none;
+  /* Ningún gesto propio del navegador (zoom, desplazamiento) en toda la página. Lo que scrollea lo
+     vuelve a habilitar por su cuenta. Ver también ui/input/zoomGuard.ts. */
+  touch-action: none;
+}
+
+/* Si la página igual quedó ampliada, se deja pellizcar para volverla a su tamaño. El !important es
+   por los `touch-action` en línea (paneles y fósforos). */
+.page-zoomed,
+.page-zoomed * {
+  touch-action: pinch-zoom !important;
+}
+
+.page-zoomed .settings-card__items {
+  touch-action: pan-y pinch-zoom !important;
 }
 
 body {

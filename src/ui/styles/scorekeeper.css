@@ -110,6 +110,13 @@
 .team-A .team-name-input { text-align: right; }
 .team-B .team-name-input { text-align: left; }
 
+/* Con menos de 16px, iOS amplía la página al enfocar el campo. */
+@media (pointer: coarse) {
+  .team-name-input:focus {
+    font-size: clamp(16px, calc(var(--board-w) * 0.051), 2.1rem);
+  }
+}
+
 .team-name-input::placeholder {
   color: rgba(245, 245, 245, 0.814);
   text-transform: none;

@@ -2,6 +2,7 @@ import { render } from 'solid-js/web'
 import { registerSW } from 'virtual:pwa-register'
 import App from '@/ui/components/App'
 import { iniciarSalas } from '@/infrastructure/adapters/roomController'
+import { blockPageZoom } from '@/ui/input/zoomGuard'
 import { exposeVersion } from '@/appVersion'
 import '@/ui/styles/index.css'
 
@@ -14,5 +15,8 @@ exposeVersion()
 
 // Partida compartida: la del link con que se abrió la app, o la que se estaba usando.
 iniciarSalas()
+
+// Que anotar rápido no amplíe la página en iPhone.
+blockPageZoom()
 
 render(() => <App />, document.getElementById('root')!)

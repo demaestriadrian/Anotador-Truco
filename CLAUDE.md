@@ -142,6 +142,7 @@ src/
     │   └── createMatchLifecycleBridge.ts   # Puente: eventos de CICLO DE VIDA (MATCH_VICTORY/UNDONE/FINALIZED) → modal + pipeline
     ├── input/
     │   ├── gestureRecognizer.ts   # Pointer Events → gestos (tap / two-finger-tap / drag); detectores como estrategias (OCP)
+    │   ├── zoomGuard.ts           # Bloquea el zoom táctil de la página (iPhone ignora `user-scalable=no`)
     │   └── zones.ts               # Resolución de zona por COORDENADAS (no por DOM): resolveZoneFromPoint / resolveOriginZone
     ├── lifecycle/
     │   └── matchFinalizedListeners.ts  # Registro OCP de listeners que corren al finalizar (cerrar modal, …futuro)
@@ -262,6 +263,7 @@ re-parentan. El posicionamiento visual se logra únicamente con GSAP transforms 
 
 - **Zonas seguras**: con `viewport-fit=cover` la página ocupa toda la pantalla. El notch y la barra de inicio se esquivan con `--safe-top/right/bottom/left` (en `index.css`); todo lo que toque un borde tiene que usarlas.
 - **`--board-w`** es la única fuente del ancho del tablero. No usar `aspect-ratio` dentro de los flex: Safari lo resuelve distinto.
+- **Zoom de la página bloqueado** en dos capas: `touch-action: none` en `html` (lo que scrollea lleva `pan-y`) y `zoomGuard.ts`, que cancela pellizcos y dobles toques. Si igual queda ampliada, se deja pellizcar para achicarla. Todo campo de texto necesita al menos 16px al enfocarse.
 - **Mínimo soportado: Safari 15.4** (`svh`/`dvh`, `crypto.randomUUID`), fijado en `build.target`.
 
 ## 📱 PWA (instalable + offline)
