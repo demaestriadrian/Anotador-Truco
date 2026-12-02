@@ -62,6 +62,11 @@ export default defineConfig({
         dir: 'ltr',
         start_url: '/',
         scope: '/',
+        // Los links de partidas compartidas (que caen dentro de `scope`) se abren en la app instalada,
+        // donde el sistema lo permite (Android y escritorio con Chromium; iOS siempre usa Safari).
+        // Si ya estaba abierta se reusa esa ventana: cambia el hash y `roomController` entra a la sala.
+        handle_links: 'preferred',
+        launch_handler: { client_mode: 'navigate-existing' },
         display: 'standalone',
         display_override: ['standalone', 'minimal-ui'],
         // El tablero es 9/16 (ver src/ui/styles/scorekeeper.css)
